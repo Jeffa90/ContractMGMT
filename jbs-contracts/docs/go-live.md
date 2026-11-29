@@ -2,7 +2,7 @@
 
 This note is for JBS IT and the DBA. It covers what Production needs, what to back up and how to look after the app once it's live. It sits alongside `docs/jbs/QA_CONFIGURATION_RECORD.md` (the QA set-up that works, written for the old app but the same server shape) and `jbs-contracts/docs/product-spec.md` (section 16, switching over).
 
-**Status (26 Nov 2026):** QA runs the new app from the `redesign` branch. **Production hasn't been set up and hasn't been deployed to.** Nothing in this note has been tried on a Production server yet; treat every Production step as Not verified until it's done. Approving go-live is JBS's decision (governance), not part of this note.
+**Status (29 Nov 2026):** `redesign` has been merged into `main` (D-133); QA runs the new app. **Production hasn't been set up and hasn't been deployed to.** Nothing in this note has been tried on a Production server yet; treat every Production step as Not verified until it's done. Approving go-live is JBS's decision (governance), not part of this note.
 
 ## 1. What it is, in one paragraph
 
@@ -63,7 +63,7 @@ JBS's own fonts aren't in the repository (they're licensed and the repository is
 
 ## 5. The first Production deploy
 
-1. **Switch-over (developer and Jeff):** merge `redesign` into `main`; set QA's deployment branches back to `main` only; remove the old app's code from `main` (it stays in history under the tag `legacy-ecp-final`).
+1. **Switch-over (developer and Jeff):** bring `main` up to date with `redesign` (first merged 29 Nov, D-133); set QA's deployment branches back to `main` only; remove the old app's code from `main` (it stays in history under the tag `legacy-ecp-final`). From go-live, changes are pushed straight to `main`: QA updates by itself, Production only when Jeff runs Deploy with promote-to-production.
 2. **DBA:** take a backup of the empty database (a known starting point).
 3. **Jeff:** in GitHub, Actions, **Deploy**, Run workflow on `main` with **promote-to-production** ticked. It deploys to QA first; only if QA succeeds does it wait for the Production reviewer.
 4. **Reviewer:** approve. The deploy runs the database scripts (as the runner account), copies the site, configures IIS and checks `/health/live`, which also checks the database. If the check fails, the log prints the IIS and .NET errors.
@@ -109,7 +109,7 @@ The app folder (`...\app`) doesn't need backing up: every deploy replaces it fro
 
 ## 9. Loading the old contracts (Medius)
 
-Admin, Import old contracts. **Always run it on QA first** with the real export, check the dry run and the imported contracts, then repeat on Production. Imported contracts keep their Medius number (for example JBSAUS0000123) and new contracts carry on after the highest (D-102); running the same file again skips what's already in. Files come as ZIPs named or foldered by the old reference. Every row is audited with the file it came from.
+Admin, Import old contracts. **Always run it on QA first** with the real export, check the dry run and the imported contracts, then repeat on Production. Imported contracts keep their Medius number (for example JBSAUS0000123); new contracts start at JBSAUS0001001, clear of Medius's numbers (D-128); running the same file again skips what's already in. Files come as ZIPs named or foldered by the old reference. Every row is audited with the file it came from.
 
 ## 10. Help videos (developers)
 

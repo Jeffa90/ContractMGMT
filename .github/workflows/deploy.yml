@@ -4,13 +4,12 @@
 # A push never starts Production. Setup and server facts: docs/jbs/QA_CONFIGURATION_RECORD.md and
 # jbs-contracts/docs/product-spec.md (section 16).
 #
-# While the new app is being built (decision D-20) it deploys to QA from the redesign branch. main is frozen for
-# code until redesign is merged, because a code push to main would deploy the old app over it.
+# Every change goes to main (decision D-134): a push to main deploys to QA. The redesign branch is no longer used.
 name: Deploy
 
 on:
   push:
-    branches: [redesign, main]
+    branches: [main]
     paths:
       - "jbs-contracts/**"
       - "!jbs-contracts/docs/**"

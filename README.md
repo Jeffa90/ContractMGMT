@@ -1,31 +1,13 @@
-# Enterprise Contract Platform v2
+# JBS Contracts
 
-A complete requirements, sample-data, migration and prompt pack for Claude Code to build a portable, no-code enterprise contract-management platform. JBS Australia Group Procurement is the reference configuration, not hard-coded product behaviour.
+The contracts app for JBS Australia: raise a contract, work it through Legal, sign it, have the Group Head approve it, and never miss a notice date. One ASP.NET Core (.NET 10) site on IIS with a React front end, SQL Server and Windows sign-in. JBS data stays on JBS servers.
 
-## Upload to GitHub
+- The app: `jbs-contracts/` (start with `jbs-contracts/CLAUDE.md` and `jbs-contracts/docs/product-spec.md`)
+- Decisions: `jbs-contracts/docs/decisions.md`
+- Going live and looking after it (IT and DBA): `jbs-contracts/docs/go-live.md`
+- QA server facts: `docs/jbs/QA_CONFIGURATION_RECORD.md`
+- Pipeline: `.github/workflows/` (CI on every push; QA deploys automatically; Production only by hand)
 
-1. Download and extract this ZIP.
-2. Open the empty private GitHub repository.
-3. Choose **Add file > Upload files**.
-4. Drag the **contents inside** `enterprise-contract-platform-v2` into the upload area.
-5. Commit to `main`.
-6. Confirm that `CLAUDE.md`, `requirements/`, `prompts/`, `sample-data/`, `migration-samples/`, `.claude/skills/` and `docs/` appear at the repository root.
+Everything in this repository is fictional demo or test data. Never commit credentials, contracts, supplier pricing or personal information (`SECURITY-NOTICE.md`).
 
-Do not upload the ZIP as the only repository file. Claude needs the extracted files.
-
-## Start Claude Code Cloud
-
-Open the repository in a Claude Code cloud session and paste the contents of `prompts/01-INITIAL-BUILD-PROMPT.md`.
-
-## Data safety
-
-Everything supplied here is synthetic. Never commit production credentials, signed contracts, supplier pricing, personal information, legal advice or live integration secrets.
-
-## Run it (development)
-
-```
-dotnet run --project src/Ecp.Host                 # seeded synthetic Demo (SQLite); sign in as a demo user; not for real data
-Ecp__DemoSeed=false dotnet run --project src/Ecp.Host   # unconfigured installation: run `dotnet src/Ecp.Host/bin/.../Ecp.Host.dll setup-token`, then open /Setup
-```
-
-Data migration (sign in as `procadmin@a.example.test` and open *Data migration*; the synthetic samples are in `migration-samples/`, a scripted end-to-end run is `python3 -I tools/migration-demo.py`): `docs/MIGRATION.md`. First-run setup and organisation onboarding: `docs/SETUP_AND_ONBOARDING.md`. Identity and access: `docs/ACCESS_AND_IDENTITY.md`. Build status, test counts and what is and is not verified: `TASKS.md`, `docs/TESTING.md`, `deploy/STATUS.md`. Nothing here declares production approval.
+The old Enterprise Contract Platform that this replaced is in git history under the tag `legacy-ecp-final`.

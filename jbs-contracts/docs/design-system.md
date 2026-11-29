@@ -1,6 +1,6 @@
 # JBS Contracts: design system
 
-Status: agreed in planning, 2026-11-25. Taken from the care platform style guide (`docs/redesign/STYLE_GUIDE.md`), with the JBS brand colours and logo supplied by Jeff. Every contrast figure below was calculated (WCAG 2.2 relative luminance), not estimated.
+Status: agreed in planning, 2026-11-25. Taken from the care platform style guide (docs/redesign/STYLE_GUIDE.md, now in history under the tag legacy-ecp-final), with the JBS brand colours and logo supplied by Jeff. Every contrast figure below was calculated (WCAG 2.2 relative luminance), not estimated.
 
 The aim: **so simple a nervous first-time user feels confident, so polished JBS is proud to show it off.** Think a well-made banking app, not enterprise software.
 

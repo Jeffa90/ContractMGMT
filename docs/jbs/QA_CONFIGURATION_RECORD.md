@@ -1,5 +1,7 @@
 # JBS QA: the configuration that works (record as at 2026-11-25)
 
+> **Note (29 Nov 2026):** written for the old app. The server, IIS, database, email, runner and GitHub variable facts still apply to JBS Contracts (`jbs-contracts/`). The old app's setup wizard, setup answers, packs and upgrade runbook don't: they were removed with the old app (in git history under the tag `legacy-ecp-final`). For Production, follow `jbs-contracts/docs/go-live.md`.
+
 The QA site `https://jbs-contracts-qa.jbssa.com.au` deployed from `main`, setup completed ("Setup is complete.", Deploy run 13, commit 46c5e1f) and the owner signed in. This file records **everything** that was set up by hand or learned the hard way, so it is never worked out again, whether for this app, Production or a rebuilt app on the same server. No secret values are recorded here.
 
 ## 1. Server and IIS (QA web server AUQLDDC01QA2WI)
@@ -18,7 +20,7 @@ The QA site `https://jbs-contracts-qa.jbssa.com.au` deployed from `main`, setup 
 
 - Database `JBSContracts`, created by the DBA; Windows integrated authentication; connection string `Server=AUQLDDC01QA2Xi;Database=JBSContracts;Integrated Security=True;Encrypt=True;TrustServerCertificate=True` (no password, ever).
 - Roles: `AMH\svc_jbsai_qa` has `db_ddladmin`, `db_datareader`, `db_datawriter` (it is both the deploy and the runtime account in QA). No db_owner, no `CREATE ROLE`, no security policies (Row-Level Security removed, ADR-0044).
-- The deploy creates the tables itself on an empty database (`deploy-migrate`) and stops, without touching the site, if a release would change an existing database (follow `docs/UPGRADE_RUNBOOK.md`).
+- The deploy creates the tables itself on an empty database (`deploy-migrate`) and stops, without touching the site, if a release would change an existing database (old app: followed docs/UPGRADE_RUNBOOK.md).
 - Outstanding: `TrustServerCertificate=True` stays until IT issues a trusted certificate for the SQL Server.
 
 ## 3. Email
@@ -39,7 +41,7 @@ Deployment branch: `main` only. Production runs only from a manual run of the De
 | `IIS_CERT_THUMBPRINT` | `409A784432142E96CD8D5FDCBEEC7AC0870411A1` |
 | `IIS_APP_POOL_USER` | `AMH\svc_jbsai_qa` |
 | `SMOKE_TEST_URL` | `https://jbs-contracts-qa.jbssa.com.au/health/live` |
-| `SETUP_ANSWERS_FILE` | `docs/jbs/setup-answers.qa.json` |
+| `SETUP_ANSWERS_FILE` | docs/jbs/setup-answers.qa.json (old app only; not used by JBS Contracts) |
 | `APPENV_Ecp__Mode` | `Production` |
 | `APPENV_Ecp__DataDirectory` | `C:\inetpub\JbsContracts\Data` |
 | `APPENV_Ecp__DataProtection__KeyDirectory` | `C:\inetpub\JbsContracts\Data\Keys` |
@@ -57,7 +59,7 @@ Deployment branch: `main` only. Production runs only from a manual run of the De
 
 **Secrets:** none needed. (`IIS_APP_POOL_PASSWORD` only if a deploy must create the pool itself; `PACK_SIGNING_KEY` no longer needed, ADR-0047.)
 
-**Setup answers** (`docs/jbs/setup-answers.qa.json`): tenant and organisation "JBS Australia", en-AU, Brisbane time zone, AUD; pack `jbs-procurement`; Windows sign-in; SMTP as section 3; readiness acknowledgements for R-ADM-02, R-NOT-02 and R-OPS-01, each at most **300 characters** (longer is cut).
+**Setup answers** (old app only, docs/jbs/setup-answers.qa.json): tenant and organisation "JBS Australia", en-AU, Brisbane time zone, AUD; pack `jbs-procurement`; Windows sign-in; SMTP as section 3; readiness acknowledgements for R-ADM-02, R-NOT-02 and R-OPS-01, each at most **300 characters** (longer is cut).
 
 ## 5. First install, in order (what finally worked)
 

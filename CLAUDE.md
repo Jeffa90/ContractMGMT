@@ -1,35 +1,16 @@
 # Claude Code Repository Instructions
 
-> **Redesign:** work inside `jbs-contracts/` (the new JBS-only app) follows `jbs-contracts/CLAUDE.md` and its docs. The product principles below (reference configuration, portability, packs) apply to the old app only; the security and working rules still apply everywhere.
+This repository is **JBS Contracts**, the contracts app for JBS Australia. The whole app is in `jbs-contracts/`; work there follows `jbs-contracts/CLAUDE.md` and its docs (product spec, design system, decisions). The old Enterprise Contract Platform was removed on 29 Nov 2026 (decision D-134); it is in git history under the tag `legacy-ecp-final`.
 
-## Authority order
-1. This file's security and working rules
-2. `requirements/01-authoritative/MASTER_BUILD_INSTRUCTIONS.md`
-3. `requirements/01-authoritative/CONFIRMED_DECISIONS.md`
-4. `requirements/01-authoritative/PORTABILITY_AND_NO_CODE.md`
-5. `requirements/09-migration/`
-6. Remaining requirements, data dictionaries and workflow matrices
-7. Reference summaries, samples and visual references
+## Security and working rules (everywhere)
+- Never commit or log secrets, credentials or live confidential data. The repository is public: demo and test data are fictional, and JBS's licensed font files are never committed.
+- Enforce role, Confidential, stage, whose-turn and lock rules on the server. Effective contracts change only through an approved Variation or an audited emergency unlock.
+- Store times in UTC; show Brisbane time. Australian English, plain words.
+- Never declare production approval; that is JBS governance. Production deploys only when Jeff starts it by hand.
+- Run the build, database scripts and tests and fix failures before saying something is done. Say plainly what is built, hidden, mocked or not verified.
+- Record decisions and reversible assumptions in `jbs-contracts/docs/decisions.md` rather than guessing.
+- Run `python3 -I tools/check-repo.py .` before pushing.
 
-## Mandatory principles
-- JBS is a shipped reference configuration, not universal hard-coded logic.
-- Business administrators must configure fields, forms, rules, workflows, approvals, lookups, branding, terminology, notifications and templates without code.
-- Configuration requires draft, validation, preview/simulation, publish, version history, rollback and audit.
-- No customer configuration may execute arbitrary SQL, code, JavaScript or unsafe templates.
-- Enforce tenant, organisation, role, ownership, classification, lifecycle and record-lock rules server-side.
-- Effective contracts are immutable except through authorised Variations or audited emergency unlock.
-- Store timestamps in UTC; display configured locale/time zone.
-- Use Australian English for the JBS reference pack.
-- Never commit or log secrets or live confidential data.
-- Never declare production approval; that is external governance.
-
-## Working discipline
-- Inspect requirements before changing architecture.
-- Maintain `TASKS.md`, implementation documentation and ADRs.
-- Build tested vertical slices; do not stop at scaffolding.
-- Run restore/build/migrations/tests and fix failures before claiming completion.
-- Label functionality as implemented, mocked, disabled or future.
-- Record contradictions and reversible assumptions rather than silently guessing.
-
-## JBS IIS deployment
-- `deploy.yml` builds `src/Ecp.Host` and deploys to IIS via GitHub Actions; see `docs/DEPLOYMENT.md`. Keep `scripts/ci/*.ps1` ASCII-only.
+## Deployment
+- `.github/workflows/deploy.yml` builds `jbs-contracts/` and deploys to IIS on QA after CI is green; Production only from a manual run on `main` with promote-to-production and the reviewer's approval. Server facts: `docs/jbs/QA_CONFIGURATION_RECORD.md`; Production: `jbs-contracts/docs/go-live.md`.
+- Keep `scripts/ci/*.ps1` ASCII-only (Windows PowerShell 5.1 reads them as ANSI).

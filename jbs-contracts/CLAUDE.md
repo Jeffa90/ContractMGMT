@@ -6,7 +6,7 @@ A simple, friendly contracts app for JBS Australia. People raise a contract, wor
 
 The test of every screen: **a nervous first-time user feels confident, and the owner is proud to show it off.** Think a well-made banking app, not enterprise software.
 
-This folder is the whole new app. The old app's code, `requirements/` and `decisions/` folders describe a different product (12 roles, solution packs, multi-company). Read them only for business-rule detail this folder doesn't cover.
+This folder is the whole new app. The old app (a different product: 12 roles, solution packs, multi-company) was removed from the repository on 29 Nov 2026 (D-134); its code, `requirements/` and `decisions/` are in git history under the tag `legacy-ecp-final`, for business-rule detail this folder doesn't cover.
 
 ## Authority order (for work inside this folder)
 
@@ -15,7 +15,7 @@ This folder is the whole new app. The old app's code, `requirements/` and `decis
 3. docs/product-spec.md (what we're building and in what order)
 4. docs/design-system.md (how it looks, reads and behaves)
 5. `docs/jbs/QA_CONFIGURATION_RECORD.md` at the repository root (server, database, email, pipeline: reuse it, don't rediscover it)
-6. The repository root `requirements/` for contract rule detail, only where 1 to 4 are silent
+6. The old app's `requirements/` (git tag `legacy-ecp-final`) for contract rule detail, only where 1 to 4 are silent
 
 The repository root `CLAUDE.md` security rules still apply. Its product principles (packs, portability, many companies) do **not** apply here (decision D-02).
 

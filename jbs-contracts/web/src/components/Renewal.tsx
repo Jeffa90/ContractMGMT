@@ -1,12 +1,12 @@
-// Renewal on an Effective contract: record a decision (Renew, Let it end, Renegotiate), end early, review done, and an admin's
-// archive once Ended (product-spec section 8; D-67 to D-69). Also the reminders already sent.
+// Renewal on an Effective contract: record a decision (Renew, Let it end, Renegotiate, or Go month to month for a fixed-term contract,
+// D-140), end early, review done, and an admin's archive once Ended (product-spec section 8; D-67 to D-69). Also the reminders already sent.
 import { Archive, BellRing, CalendarCheck, CalendarX2, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { errorText, fieldErrors, useAction } from '@/lib/actions'
 import { ApiError } from '@/lib/api'
-import { isContinuing, rollsOnText, type ContractDetail, type RenewalDecision } from '@/lib/contracts'
+import { isContinuing, isPastEnd, monthToMonthSince, rollsOnText, type ContractDetail, type RenewalDecision } from '@/lib/contracts'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { Dialog } from './Dialog'
 import { StartVariationButton } from './LockedChanges'
@@ -17,6 +17,7 @@ const decisions: { value: RenewalDecision; label: string; description: string }[
   { value: 'Renew', label: 'Renew', description: 'Starts a new draft linked to this one, with the same details. When it becomes Effective, this one ends.' },
   { value: 'LetItEnd', label: 'Let it end', description: 'It ends on its end date (or a date you choose). Give the supplier notice before the deadline.' },
   { value: 'Renegotiate', label: 'Renegotiate', description: 'You are changing terms with the supplier. Changes are made through a Variation.' },
+  { value: 'MonthToMonth', label: 'Go month to month', description: 'After its end date it carries on month to month under the same terms, until you renew it or let it end.' },
 ]
 
 const reminderNames: Record<ContractDetail['reminders'][number]['kind'], string> = {
@@ -70,6 +71,14 @@ export function RenewalCard({ data, openDecision }: { data: ContractDetail; open
             </div>
           )}
           {r.decision === 'LetItEnd' && !r.plannedEndDate && c.endDate && <p>It ends on its end date, {formatDate(c.endDate)}.</p>}
+          {r.decision === 'MonthToMonth' && c.endDate && (
+            <p>
+              {monthToMonthSince(c, r.decision)
+                ? `Month to month since ${formatDate(c.endDate)}, under the same terms.`
+                : `After its end date, ${formatDate(c.endDate)}, it goes month to month under the same terms.`}{' '}
+              When you're ready, change the decision to Renew or Let it end.
+            </p>
+          )}
           {c.renewedById && (
             <p>
               Renewal:{' '}
@@ -79,7 +88,7 @@ export function RenewalCard({ data, openDecision }: { data: ContractDetail; open
               ({c.renewedByStageName}). This contract ends when the renewal becomes Effective.
             </p>
           )}
-          <p className="text-muted-foreground">Notice and end-date reminders have stopped.</p>
+          {r.decision !== 'MonthToMonth' && <p className="text-muted-foreground">Notice and end-date reminders have stopped.</p>}
         </div>
       ) : (
         <p className="text-sm">
@@ -159,12 +168,15 @@ function DecisionDialog({ data, onClose }: { data: ContractDetail; onClose: () =
   const [date, setDate] = useState(data.renewal.plannedEndDate ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const action = useAction(data)
-  const needsDate = decision === 'LetItEnd' && (c.isEvergreen || !c.endDate || c.continuesUntilReplaced)
+  const pastEnd = isPastEnd(c.endDate)
+  const needsDate = decision === 'LetItEnd' && (c.isEvergreen || !c.endDate || c.continuesUntilReplaced || pastEnd)
+  // Go month to month only for a fixed-term contract (D-140); keep it listed if it's the decision already recorded.
+  const choices = decisions.filter((d) => d.value !== 'MonthToMonth' || data.actions.includes('monthToMonth') || data.renewal.decision === 'MonthToMonth')
   const save = () => {
     if (!decision) return setErrors({ decision: 'Choose a decision.' })
     if (needsDate && !date) return setErrors({ date: 'Enter the date it will end, once notice is given.' })
     action.mutate(
-      { path: 'renewal-decision', body: { decision, note, date: needsDate ? date : null }, success: 'Decision recorded. Its reminders have stopped.' },
+      { path: 'renewal-decision', body: { decision, note, date: needsDate ? date : null }, success: decision === 'MonthToMonth' ? 'Decision recorded.' : 'Decision recorded. Its reminders have stopped.' },
       {
         onSuccess: (result) => {
           onClose()
@@ -197,7 +209,7 @@ function DecisionDialog({ data, onClose }: { data: ContractDetail; onClose: () =
         {errors.form && <Alert tone="danger" title={errors.form} />}
         <fieldset className="flex flex-col gap-2" aria-describedby={errors.decision ? 'decision-error' : undefined}>
           <legend className="mb-1 text-sm font-medium">What happens to this contract?</legend>
-          {decisions.map((d) => (
+          {choices.map((d) => (
             <label key={d.value} className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
               <input type="radio" name="decision" value={d.value} checked={decision === d.value} onChange={() => setDecision(d.value)} className="mt-0.5 size-5 accent-[var(--primary)]" />
               <span className="flex flex-col">
@@ -218,6 +230,8 @@ function DecisionDialog({ data, onClose }: { data: ContractDetail; onClose: () =
               ? "It's evergreen, so say when it will end once notice is given."
               : c.continuesUntilReplaced
                 ? 'It continues until replaced, so say when it will actually end.'
+                : pastEnd
+                ? 'Its end date has passed, so say when it will actually end.'
                 : 'It has no end date, so say when it will end.'
           }>
             {(p) => <TextInput {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-56" />}

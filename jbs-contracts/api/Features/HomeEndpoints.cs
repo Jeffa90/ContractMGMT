@@ -60,7 +60,7 @@ public static class HomeEndpoints
         new("notice-30", "coming", "Notice deadline in 30 days", "Your Effective contracts: the last day to give notice is close", p => p.IsContractOwner,
             $"k.Stage = N'Effective' AND {Mine} AND k.RenewalDecision IS NULL AND k.NoticePeriodDays IS NOT NULL AND {NoticeDeadline} BETWEEN @today AND DATEADD(DAY, 30, @today)"),
         new("ending-90", "coming", "Ending in 90 days", "Your Effective contracts with an end date soon", p => p.IsContractOwner,
-            $"k.Stage = N'Effective' AND {Mine} AND k.EndDate BETWEEN @today AND DATEADD(DAY, 90, @today) AND NOT {RenewalEndpoints.RollsOnSql}"),
+            $"k.Stage = N'Effective' AND {Mine} AND k.EndDate BETWEEN @today AND DATEADD(DAY, 90, @today) AND NOT {RenewalEndpoints.RollsOnSql} AND (k.RenewalDecision IS NULL OR k.RenewalDecision <> N'MonthToMonth')"),
         new("legal-waiting-owner", "coming", "Waiting on the owner", "Your Legal reviews that are with the owner", p => p.IsLegal,
             "k.Stage = N'LegalReview' AND k.WhoseTurn = N'Owner' AND k.LegalPersonId = @meId"),
         // Admins.

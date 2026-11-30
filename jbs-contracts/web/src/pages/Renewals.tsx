@@ -20,7 +20,7 @@ type Item = {
   keyKind: 'Notice' | 'End' | 'Ends' | 'Continuing'
   keyDate: string
   days: number
-  decision: 'Renew' | 'LetItEnd' | 'Renegotiate' | null
+  decision: 'Renew' | 'LetItEnd' | 'Renegotiate' | 'MonthToMonth' | null
   decisionName: string | null
   mine: boolean
 }
@@ -97,7 +97,7 @@ export function RenewalsPage() {
 
   return (
     <>
-      <PageHeader title="Renewals" description="Notice deadlines and end dates coming up. Decide before the deadline: renew, let it end or renegotiate." help={help.renewals} />
+      <PageHeader title="Renewals" description="Notice deadlines and end dates coming up. Decide before the deadline: renew, let it end, renegotiate or go month to month." help={help.renewals} />
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Segmented label="Show the next" value={days} onChange={(v) => set('days', v)} options={windows.map((w) => ({ value: w, label: `${w} days` }))} />
         {person.roles.contractOwner && (

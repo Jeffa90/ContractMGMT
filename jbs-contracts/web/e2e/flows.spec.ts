@@ -265,6 +265,32 @@ test('A contract continuing until replaced is its own calm group on Renewals, no
   await expect(page.getByText(/continues under the same terms until a new agreement replaces it/)).toBeVisible()
 })
 
+test('Go month to month: a fixed-term contract carries on after its end date, chosen as a renewal decision', async ({ page, api }, info) => {
+  // A fixed-term demo contract with no decision yet, a different one for each screen size (they run at the same time), from the end
+  // of the list so the ZIP test's locked contracts aren't touched.
+  const list = (await (await api.get('/api/contracts?view=all')).json()) as { id: number; title: string; stage: string; isConfidential: boolean }[]
+  const candidates: { id: number; title: string }[] = []
+  for (const k of list.filter((x) => x.stage === 'Effective' && !x.isConfidential && x.title !== 'Waste removal').reverse()) {
+    const d = await (await api.get(`/api/contracts/${k.id}`)).json()
+    if (d.actions.includes('monthToMonth') && d.renewal.decision === null) candidates.push(k)
+    if (candidates.length === 4) break
+  }
+  const at = Math.max(['phone-light', 'phone-dark', 'desktop-light', 'desktop-dark'].indexOf(info.project.name), 0)
+  const target = candidates[at]
+  expect(target).toBeTruthy()
+  await page.goto(`/contracts/${target.id}`)
+  await settled(page, target.title)
+  await page.getByRole('button', { name: 'Record decision' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Renewal decision' })
+  await dialog.getByRole('radio', { name: /Go month to month/ }).check()
+  await expectAccessible(page)
+  await dialog.getByRole('button', { name: 'Save decision' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText(/it goes month to month under the same terms/)).toBeVisible()
+  await expect(page.getByText('Notice and end-date reminders have stopped.')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Change decision' })).toBeVisible()
+})
+
 test('Legal downloads the Legal record for their matter file; an owner sees no button', async ({ page, api, signInAs }) => {
   // A demo contract with a Legal conversation, not Confidential (the owner checks it too).
   const list = await (await api.get('/api/contracts?view=all')).json()

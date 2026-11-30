@@ -80,7 +80,7 @@ export type Supplier = {
 }
 
 export type WhoseTurn = 'Legal' | 'Owner'
-export type RenewalDecision = 'Renew' | 'LetItEnd' | 'Renegotiate'
+export type RenewalDecision = 'Renew' | 'LetItEnd' | 'Renegotiate' | 'MonthToMonth'
 export type LegalStatus = 'NotStarted' | 'Reviewing' | 'WaitingOnSupplier' | 'WaitingOnOwner'
 
 export type Stage = 'Draft' | 'LegalReview' | 'Signing' | 'Approval' | 'Effective' | 'Ended' | 'Archived' | 'Withdrawn'
@@ -238,6 +238,7 @@ export type ContractAction =
   | 'approve'
   | 'sendBack'
   | 'recordDecision'
+  | 'monthToMonth'
   | 'endEarly'
   | 'reviewDone'
   | 'archive'
@@ -411,6 +412,20 @@ export type VariationDetail = {
 export function isContinuing(c: { stage: string; continuesUntilReplaced: boolean; isEvergreen: boolean; endDate: string | null }, decided = false): boolean {
   if (c.stage !== 'Effective' || !c.continuesUntilReplaced || c.isEvergreen || !c.endDate || decided) return false
   return c.endDate < new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' })
+}
+
+/**
+ * Decided to go month to month (D-140) and past its end date: it carries on month to month under the same terms, not overdue.
+ * Gives the date the original term ended, or null.
+ */
+export function monthToMonthSince(c: { stage: string; endDate: string | null }, decision: string | null): string | null {
+  if (c.stage !== 'Effective' || decision !== 'MonthToMonth' || !c.endDate) return null
+  return isPastEnd(c.endDate) ? c.endDate : null
+}
+
+/** The end date is before today, Brisbane time. */
+export function isPastEnd(endDate: string | null): boolean {
+  return !!endDate && endDate < new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' })
 }
 
 /** "Renews monthly" or "Renews every 3 months" (D-136). */

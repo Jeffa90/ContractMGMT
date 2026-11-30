@@ -17,8 +17,14 @@ public static class RenewalEndpoints
 {
     public static readonly Dictionary<string, string> DecisionNames = new()
     {
-        ["Renew"] = "Renew", ["LetItEnd"] = "Let it end", ["Renegotiate"] = "Renegotiate",
+        ["Renew"] = "Renew", ["LetItEnd"] = "Let it end", ["Renegotiate"] = "Renegotiate", ["MonthToMonth"] = "Month to month",
     };
+
+    /// <summary>
+    /// D-140: "Go month to month" is for a fixed-term contract (an end date, not evergreen, not renewing automatically): after its end
+    /// date it carries on month to month under the same terms until the owner renews it or lets it end.
+    /// </summary>
+    public static bool CanGoMonthToMonth(ContractRow c) => !c.IsEvergreen && !c.AutoRenews && c.EndDate is not null;
 
     private static string Day(DateTime d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
     private static string Day(DateOnly d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
@@ -30,6 +36,7 @@ public static class RenewalEndpoints
         if (c.Stage == "Effective" && me.IsContractOwner)
         {
             actions.Add("recordDecision");
+            if (CanGoMonthToMonth(c)) actions.Add("monthToMonth");
             if (c.PlannedEndDate is null) actions.Add("endEarly");
             actions.Add("reviewDone");
         }
@@ -63,14 +70,16 @@ public static class RenewalEndpoints
                 if (EffectiveOwner(x) is { } refusal) return refusal;
                 if (body.Decision is not { } decision || !DecisionNames.ContainsKey(decision))
                     return ApiResults.Invalid("Choose a decision.", new() { ["decision"] = "Choose Renew, Let it end or Renegotiate." });
+                if (decision == "MonthToMonth" && !CanGoMonthToMonth(c))
+                    return ApiResults.Invalid("Only a contract with a fixed end date can go month to month.", new() { ["decision"] = "Only a contract with a fixed end date (not evergreen, not renewing automatically) can go month to month." });
                 var note = Clean(body.Note);
                 if (note is { Length: > 1000 }) return TooLong("note", 1000);
                 var today = DateOnly.FromDateTime(HomeEndpoints.Today(clock));
                 DateOnly? plannedEnd = null;
-                if (decision == "LetItEnd" && (c.IsEvergreen || c.EndDate is null || c.ContinuesUntilReplaced))
+                if (decision == "LetItEnd" && (c.IsEvergreen || c.EndDate is null || c.ContinuesUntilReplaced || DateOnly.FromDateTime(c.EndDate.Value) < today))
                 {
-                    // Evergreen, no end date, or continuing until replaced (its end date has or will come and go): the owner says when
-                    // it will end once notice is given (D-68, D-121).
+                    // Evergreen, no end date, continuing until replaced (its end date has or will come and go), or already past its end
+                    // date (month to month, D-140, or still current after it): the owner says when it will end once notice is given (D-68, D-121).
                     if (body.Date is not { } end) return ApiResults.Invalid("Enter the date it will end.", new() { ["date"] = "Enter the date it will end, once notice is given." });
                     if (end < today) return ApiResults.Invalid("That date has passed.", new() { ["date"] = "Choose today or a later date. To end it now, use End early." });
                     plannedEnd = end;
@@ -86,6 +95,7 @@ public static class RenewalEndpoints
                 {
                     "Renew" => "renew it",
                     "Renegotiate" => "renegotiate it",
+                    "MonthToMonth" => $"let it go month to month after its end date ({Day(c.EndDate!.Value)})",
                     _ => plannedEnd is { } e ? $"let it end on {Day(e)}" : c.EndDate is { } ed ? $"let it end on its end date ({Day(ed)})" : "let it end",
                 };
                 var changed = c.RenewalDecision is { } before && before != decision ? $" (was {DecisionNames[before]})" : "";
@@ -112,7 +122,7 @@ public static class RenewalEndpoints
                 else if (reason.Length > 1000) problems["note"] = "Keep it under 1,000 characters.";
                 var today = DateOnly.FromDateTime(HomeEndpoints.Today(clock));
                 // Carrying on past its end date (continuing until replaced, D-121, or imported still current): it really ends later.
-                var pastEnd = c.ContinuesUntilReplaced || (c.EndDate is { } was && DateOnly.FromDateTime(was) < today);
+                var pastEnd = c.ContinuesUntilReplaced || c.RenewalDecision == "MonthToMonth" || (c.EndDate is { } was && DateOnly.FromDateTime(was) < today);
                 if (body.Date is not { } date) problems["date"] = "Enter the date it ends.";
                 else if (c.EffectiveDate is { } eff && date < DateOnly.FromDateTime(eff)) problems["date"] = $"It can't end before it took effect ({Day(eff)}).";
                 else if (c.EndDate is { } end && !c.IsEvergreen && !pastEnd && date > DateOnly.FromDateTime(end)) problems["date"] = $"That's after its end date ({Day(end)}). Choose an earlier date.";
@@ -232,13 +242,14 @@ public static class RenewalEndpoints
     /// <summary>
     /// D-136: a contract that renews automatically for a term no longer than its notice period (for example monthly, with 90 days'
     /// notice) rolls on: notice can never be given before the next end date, so it has no notice deadline, is never overdue and
-    /// gets no notice or end-date reminders. It reads "Renews monthly" (or "every N months").
+    /// gets no notice or end-date reminders. It reads "Renews monthly" (or "every N months"). D-140: renewing a month at a time
+    /// always rolls on, whatever the notice period (Medius's "Auto Extension - Monthly").
     /// </summary>
     public static bool RollsOn(bool autoRenews, int? termMonths, int? noticeDays) =>
-        autoRenews && termMonths is { } t && noticeDays is { } n && n >= t * 28;
+        autoRenews && termMonths is { } t && (t == 1 || noticeDays is { } n && n >= t * 28);
 
-    /// <summary>The SQL form of RollsOn, for contract alias k.</summary>
-    public const string RollsOnSql = "(k.AutoRenews = 1 AND k.RenewalTermMonths IS NOT NULL AND k.NoticePeriodDays >= k.RenewalTermMonths * 28)";
+    /// <summary>The SQL form of RollsOn, for contract alias k. Renewing a month at a time always rolls on, whatever the notice (D-140).</summary>
+    public const string RollsOnSql = "(k.AutoRenews = 1 AND k.RenewalTermMonths IS NOT NULL AND (k.RenewalTermMonths = 1 OR k.NoticePeriodDays >= k.RenewalTermMonths * 28))";
 
     /// <summary>
     /// The date that matters for renewing: a planned end date, else the notice deadline, else the end date. A contract that continues

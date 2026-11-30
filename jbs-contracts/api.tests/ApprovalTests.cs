@@ -130,7 +130,7 @@ public sealed class ApprovalTests(AppFixture app)
         Assert.False(effective.GetProperty("canUpload").GetBoolean());
         Assert.False(effective.GetProperty("canWithdraw").GetBoolean());
         // Only its renewal actions (slice 6) and locked-contract changes (slice 7). "anyTimeFields" depends on the shared layout, which LayoutTests changes.
-        Assert.Equal(["recordDecision", "endEarly", "reviewDone", "handOver", "sapNumber", "startVariation"], Actions(effective).Where(a => a != "anyTimeFields"));
+        Assert.Equal(["recordDecision", "monthToMonth", "endEarly", "reviewDone", "handOver", "sapNumber", "startVariation"], Actions(effective).Where(a => a != "anyTimeFields"));
         Assert.Equal(1, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM contracts.EmailOutbox WHERE ContractId = @id AND Kind = 'approved' AND PersonId = @ownerId", new { id, ownerId }));
 
         // Locked means locked: edits, documents and withdrawal are refused on the server.

@@ -194,11 +194,15 @@ const topics = {
         <p>
           <strong>Record decision</strong>: <strong>Renew</strong> starts a new draft linked to this contract (it ends when the renewal becomes Effective);{' '}
           <strong>Let it end</strong> ends it on its end date (for an evergreen contract, on the date you choose); <strong>Renegotiate</strong> means you're
-          changing terms through a Variation. Recording a decision stops the notice and end-date reminders.
+          changing terms through a Variation; <strong>Go month to month</strong> (for a contract with a fixed end date) lets it carry on month to month under
+          the same terms after its end date, until you change the decision to Renew or Let it end. Recording a decision stops the notice and end-date
+          reminders.
         </p>
         <p>
           A contract that <strong>renews automatically</strong> carries on when its end date passes, unless someone decides to let it end: the end date moves
           on by its renewal term, the decision is cleared for the new term, and the reminders start again from the new date. It's recorded in its Activity.
+          One that renews a month at a time reads <strong>Renews monthly</strong>: it has no notice deadline and no notice or end-date reminders. To stop it,
+          give notice and use End early.
         </p>
         <p>
           A contract that <strong>continues until replaced</strong> keeps its end date, and after it carries on under the same terms until a new agreement

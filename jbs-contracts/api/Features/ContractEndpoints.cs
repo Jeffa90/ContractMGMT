@@ -128,8 +128,11 @@ public sealed class ContractRow
     public string? RenewedByStage { get; set; }
 
     /// <summary>The last day to give notice: end date (or, for an evergreen contract, review date) minus the notice period.</summary>
-    public DateTime? NoticeDeadline => NoticePeriodDays is not { } days ? null
+    public DateTime? NoticeDeadline => NoticePeriodDays is not { } days || RollsOn ? null
         : (IsEvergreen ? ReviewDate : EndDate) is { } anchor ? anchor.AddDays(-days) : null;
+
+    /// <summary>Renews automatically for a term no longer than its notice period: no notice deadline (D-136).</summary>
+    public bool RollsOn => RenewalEndpoints.RollsOn(AutoRenews, RenewalTermMonths, NoticePeriodDays);
 
     /// <summary>The main category as a path: "Family > Category > Subcategory" (D-115).</summary>
     public string? CategoryDisplay => CategoryName is null ? null : string.Join(" > ", new[] { FamilyCategoryName, ParentCategoryName, CategoryName }.OfType<string>());
@@ -525,7 +528,7 @@ public static class ContractEndpoints
         r.Id, r.Reference, r.Title, r.SupplierName, r.Stage, StageName = StageNames[r.Stage], StageSinceUtc = DateTime.SpecifyKind(r.StageSinceUtc, DateTimeKind.Utc),
         r.OwnerId, r.OwnerName, r.BackupOwnerId, r.IsConfidential, r.CategoryDisplay, r.Value, r.CurrencyCode,
         EndDate = D(r.EndDate), r.IsEvergreen, r.ContinuesUntilReplaced, NoticeDeadline = D(r.NoticeDeadline), UpdatedUtc = DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc),
-        r.RenewalDecision, r.WhoseTurn, r.LegalPersonName, TurnSinceUtc = Utc(r.TurnSinceUtc),
+        r.RenewalDecision, r.RollsOn, r.RenewalTermMonths, r.WhoseTurn, r.LegalPersonName, TurnSinceUtc = Utc(r.TurnSinceUtc),
     };
 
     public static DateTime? Utc(DateTime? d) => d is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
@@ -535,7 +538,7 @@ public static class ContractEndpoints
         r.Id, r.Reference, r.Title, r.Description, r.SupplierId, r.SupplierName, r.CategoryId, r.CategoryDisplay, r.OtherCategoryIds, r.OtherCategories, r.AgreementTypeId, r.AgreementTypeName,
         r.BusinessUnitIds, r.BusinessUnitName, r.SiteIds, r.SiteName, r.EntityIds, r.EntityName, r.FunctionIds, r.FunctionName, r.OwnerId, r.OwnerName, r.BackupOwnerId, r.BackupOwnerName, r.IsConfidential,
         r.Value, r.CurrencyCode, r.SapOutlineAgreement, StartDate = D(r.StartDate), EffectiveDate = D(r.EffectiveDate), EndDate = D(r.EndDate), r.IsEvergreen,
-        r.AutoRenews, r.RenewalTermMonths, r.ContinuesUntilReplaced, r.NoticePeriodDays, ReviewDate = D(r.ReviewDate), r.ReviewMonthsBeforeEnd, NoticeDeadline = D(r.NoticeDeadline), r.NeedsLegalReview, r.Stage, StageName = StageNames[r.Stage],
+        r.AutoRenews, r.RenewalTermMonths, r.ContinuesUntilReplaced, r.NoticePeriodDays, ReviewDate = D(r.ReviewDate), r.ReviewMonthsBeforeEnd, NoticeDeadline = D(r.NoticeDeadline), r.RollsOn, r.NeedsLegalReview, r.Stage, StageName = StageNames[r.Stage],
         StageSinceUtc = DateTime.SpecifyKind(r.StageSinceUtc, DateTimeKind.Utc), r.IsLocked, r.WithdrawnReason,
         RegisteredUtc = Utc(r.RegisteredUtc), r.RegisteredByName, r.RegisteredAsBackup,
         r.LegacyReference, ImportedUtc = Utc(r.ImportedUtc), r.ImportedFrom, r.IsDemo,

@@ -26,6 +26,7 @@ import {
   Checkbox,
   Field,
   Segmented,
+  Skeleton,
   type Tone,
 } from "@/components/ui";
 import { errorText } from "@/lib/actions";
@@ -116,9 +117,7 @@ async function postForm<T>(path: string, form: FormData): Promise<T> {
   if (!response.ok)
     throw new ApiError(
       response.status,
-      body?.message
-        ? body
-        : failedRequest(response.status),
+      body?.message ? body : failedRequest(response.status),
     );
   return body as T;
 }
@@ -1430,6 +1429,34 @@ export function ImportPage() {
         <Alert tone="info" title="Only admins can import old contracts." />
       </>
     );
+  return <ImportScreen />;
+}
+
+/**
+ * The import, while it's switched on (D-137). Once the move from the old system is done, an admin switches it off so nothing more
+ * comes in by this route; it can be switched back on.
+ */
+function ImportScreen() {
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: ["import-status"],
+    queryFn: () => api.get<{ on: boolean }>("/api/import/legacy/status"),
+  });
+  const [confirming, setConfirming] = useState(false);
+  const toggle = useMutation({
+    mutationFn: (on: boolean) =>
+      api.put<{ on: boolean }>("/api/import/legacy/status", { on }),
+    onSuccess: (r) => {
+      queryClient.setQueryData(["import-status"], r);
+      setConfirming(false);
+      toast.success(
+        r.on
+          ? "The import is switched back on."
+          : "The import is switched off.",
+      );
+    },
+    onError: (e) => toast.error(errorText(e)),
+  });
   return (
     <>
       <PageHeader
@@ -1437,8 +1464,71 @@ export function ImportPage() {
         description="Bring contracts across from the old system, then their files. Try it on QA first."
         help={help.import}
       />
-      <ContractsStep />
-      <FilesStep />
+      {status.isPending ? (
+        <Skeleton className="h-40 w-full" />
+      ) : status.isError ? (
+        <Alert tone="danger" title={(status.error as Error).message} />
+      ) : !status.data.on ? (
+        <Alert tone="info" title="The import of old contracts is switched off.">
+          <p>
+            The move from the old system is done, so nothing more comes in this
+            way. Add new contracts on the Contracts page.
+          </p>
+          <div className="mt-2">
+            <Button
+              loading={toggle.isPending}
+              onClick={() => toggle.mutate(true)}
+            >
+              Switch it back on
+            </Button>
+          </div>
+        </Alert>
+      ) : (
+        <>
+          <ContractsStep />
+          <FilesStep />
+          <Card className="flex flex-col gap-2 p-5">
+            <h2 className="font-display text-lg font-semibold">
+              Finished moving from the old system?
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Switch the import off once every contract and file is in, so
+              nothing more comes in this way. You can switch it back on.
+            </p>
+            <div>
+              <Button onClick={() => setConfirming(true)}>
+                Switch the import off
+              </Button>
+            </div>
+          </Card>
+          {confirming && (
+            <Dialog
+              open
+              onOpenChange={(o) => !o && setConfirming(false)}
+              title="Switch the import off?"
+              description="Nothing already imported changes. Admins can switch it back on here."
+              footer={
+                <>
+                  <Button onClick={() => setConfirming(false)}>
+                    Keep it on
+                  </Button>
+                  <Button
+                    variant="primary"
+                    loading={toggle.isPending}
+                    onClick={() => toggle.mutate(false)}
+                  >
+                    Switch it off
+                  </Button>
+                </>
+              }
+            >
+              <p className="text-sm">
+                The import is recorded in the audit trail either way.
+              </p>
+            </Dialog>
+          )}
+        </>
+      )}
     </>
   );
 }

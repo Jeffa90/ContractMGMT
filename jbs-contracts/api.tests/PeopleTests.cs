@@ -201,9 +201,9 @@ public sealed class PeopleTests(AppFixture app)
 public sealed class WindowsAccountTests
 {
     [Theory]
-    [InlineData("jsmith", "AMH", @"AMH\jsmith")]
-    [InlineData(@"amh\jsmith", "AMH", @"AMH\jsmith")]
-    [InlineData(@"  OTHER\j.smith-2 ", "AMH", @"OTHER\j.smith-2")]
+    [InlineData("jsmith", "CORP", @"CORP\jsmith")]
+    [InlineData(@"corp\jsmith", "CORP", @"CORP\jsmith")]
+    [InlineData(@"  OTHER\j.smith-2 ", "CORP", @"OTHER\j.smith-2")]
     public void Normalises_logons(string input, string domain, string expected)
     {
         Assert.True(WindowsAccount.TryNormalise(input, domain, out var account));
@@ -211,10 +211,10 @@ public sealed class WindowsAccountTests
     }
 
     [Theory]
-    [InlineData("", "AMH")]
+    [InlineData("", "CORP")]
     [InlineData("jsmith", null)]
-    [InlineData("jane smith", "AMH")]
-    [InlineData("jsmith@jbssa.com.au", "AMH")]
-    [InlineData(@"AMH\", "AMH")]
+    [InlineData("jane smith", "CORP")]
+    [InlineData("jsmith@jbssa.com.au", "CORP")]
+    [InlineData(@"CORP\", "CORP")]
     public void Refuses_what_is_not_a_logon(string input, string? domain) => Assert.False(WindowsAccount.TryNormalise(input, domain, out _));
 }

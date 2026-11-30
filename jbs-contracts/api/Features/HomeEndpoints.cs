@@ -16,7 +16,8 @@ public static class HomeEndpoints
     public sealed record Tile(string Key, string Group, string Label, string Help, Func<Person, bool> For, string Sql);
 
     private const string Mine = "(k.OwnerId = @meId OR k.BackupOwnerId = @meId)";
-    private const string NoticeDeadline = "DATEADD(DAY, -k.NoticePeriodDays, CASE WHEN k.IsEvergreen = 1 THEN k.ReviewDate ELSE k.EndDate END)";
+    // No notice deadline for a contract that rolls on monthly and the like (D-136): NULL, so it's never due or overdue.
+    private const string NoticeDeadline = $"CASE WHEN {RenewalEndpoints.RollsOnSql} THEN NULL ELSE DATEADD(DAY, -k.NoticePeriodDays, CASE WHEN k.IsEvergreen = 1 THEN k.ReviewDate ELSE k.EndDate END) END";
     private const string LatestSentBack = """
         EXISTS (SELECT 1 FROM contracts.Approval a WHERE a.ContractId = k.Id AND a.VariationId IS NULL AND a.Decision = N'SentBack' AND a.AtUtc >= DATEADD(SECOND, -5, k.StageSinceUtc)
                 AND a.Id = (SELECT MAX(a2.Id) FROM contracts.Approval a2 WHERE a2.ContractId = k.Id AND a2.VariationId IS NULL))
@@ -59,7 +60,7 @@ public static class HomeEndpoints
         new("notice-30", "coming", "Notice deadline in 30 days", "Your Effective contracts: the last day to give notice is close", p => p.IsContractOwner,
             $"k.Stage = N'Effective' AND {Mine} AND k.RenewalDecision IS NULL AND k.NoticePeriodDays IS NOT NULL AND {NoticeDeadline} BETWEEN @today AND DATEADD(DAY, 30, @today)"),
         new("ending-90", "coming", "Ending in 90 days", "Your Effective contracts with an end date soon", p => p.IsContractOwner,
-            $"k.Stage = N'Effective' AND {Mine} AND k.EndDate BETWEEN @today AND DATEADD(DAY, 90, @today)"),
+            $"k.Stage = N'Effective' AND {Mine} AND k.EndDate BETWEEN @today AND DATEADD(DAY, 90, @today) AND NOT {RenewalEndpoints.RollsOnSql}"),
         new("legal-waiting-owner", "coming", "Waiting on the owner", "Your Legal reviews that are with the owner", p => p.IsLegal,
             "k.Stage = N'LegalReview' AND k.WhoseTurn = N'Owner' AND k.LegalPersonId = @meId"),
         // Admins.

@@ -21,9 +21,9 @@
 
     Without -RequestFromCA, pass -Thumbprint for a certificate that IT installed by hand.
 
-    CA status (Oct 2026): the CA those scripts used, AUQLDDC01CER1BI-ISSUING, expired on
-    2026-10-01 and denies every request (CERT_E_EXPIRED). Its replacement, "JBS Australia
-    Issuing CA" (AUQLDDC01CER1ei), publishes no web server template, and its web certificates
+    CA status (Oct 2026): the CA those scripts used (the old issuing CA) expired on
+    2026-10-01 and denies every request (CERT_E_EXPIRED). Its replacement (the new JBS issuing
+    CA) publishes no web server template, and its web certificates
     are issued by hand. So -Thumbprint is the working option for now. -RequestFromCA needs
     -CertificateAuthority and -Template to be given explicitly; there is no default to fall
     back to.
@@ -87,7 +87,7 @@ $ErrorActionPreference = "Stop"
 Import-Module WebAdministration
 
 if ($RequestFromCA -and -not $Thumbprint -and (-not $CertificateAuthority -or -not $Template)) {
-    throw "Requesting a certificate needs IIS_CERT_CA and IIS_CERT_TEMPLATE (the old AUQLDDC01CER1BI-ISSUING CA expired on 2026-10-01). While web certificates are issued by hand, set IIS_CERT_THUMBPRINT instead and remove IIS_CERT_AUTO."
+    throw "Requesting a certificate needs IIS_CERT_CA and IIS_CERT_TEMPLATE (the old issuing CA expired on 2026-10-01). While web certificates are issued by hand, set IIS_CERT_THUMBPRINT instead and remove IIS_CERT_AUTO."
 }
 
 function Assert-Admin([string]$action) {

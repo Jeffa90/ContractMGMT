@@ -286,7 +286,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
       >
         {problem && <Alert tone="danger" title={problem} />}
         {!active && <Alert tone="warning" title="This person's access is switched off.">They can't open JBS Contracts until you switch it back on.</Alert>}
-        <Field label="Windows logon" required error={errors.account} help={defaultDomain ? `Just their username, for example jsmith. ${defaultDomain}\\ is added for you.` : 'For example AMH\\jsmith.'}>
+        <Field label="Windows logon" required error={errors.account} help={defaultDomain ? `Just their username, for example jsmith. ${defaultDomain}\\ is added for you.` : 'For example DOMAIN\\jsmith.'}>
           {(p) => (
             <div className="flex items-stretch">
               {defaultDomain && !form.account.includes('\\') && (

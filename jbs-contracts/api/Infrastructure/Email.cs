@@ -16,7 +16,7 @@ public interface IEmailSender
     Task SendAsync(OutgoingEmail email, CancellationToken ct);
 }
 
-/// <summary>Sends through the JBS relay: email.jbssa.com.au, port 25, STARTTLS, no login (the relay allows the web server).</summary>
+/// <summary>Sends through the JBS relay: the relay host set for the environment, port 25, STARTTLS, no login (the relay allows the web server).</summary>
 public sealed class SmtpEmailSender(AppSettings settings) : IEmailSender
 {
     public async Task SendAsync(OutgoingEmail email, CancellationToken ct)

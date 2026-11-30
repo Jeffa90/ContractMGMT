@@ -1,31 +1,33 @@
 # JBS QA: the configuration that works (record as at 2026-11-25)
 
+> **Note (30 Nov 2026):** internal server names, service accounts, internal addresses and the certificate thumbprint are kept out of this public repository (D-139). The real values are on the QA environment in GitHub (Settings, Environments, QA) and in Jeff's private copy of this record.
+>
 > **Note (29 Nov 2026):** written for the old app. The server, IIS, database, email, runner and GitHub variable facts still apply to JBS Contracts (`jbs-contracts/`). The old app's setup wizard, setup answers, packs and upgrade runbook don't: they were removed with the old app (in git history under the tag `legacy-ecp-final`). For Production, follow `jbs-contracts/docs/go-live.md`.
 
-The QA site `https://jbs-contracts-qa.jbssa.com.au` deployed from `main`, setup completed ("Setup is complete.", Deploy run 13, commit 46c5e1f) and the owner signed in. This file records **everything** that was set up by hand or learned the hard way, so it is never worked out again, whether for this app, Production or a rebuilt app on the same server. No secret values are recorded here.
+The QA site `https://<QA site address>` deployed from `main`, setup completed ("Setup is complete.", Deploy run 13, commit 46c5e1f) and the owner signed in. This file records **everything** that was set up by hand or learned the hard way, so it is never worked out again, whether for this app, Production or a rebuilt app on the same server. No secret values are recorded here.
 
-## 1. Server and IIS (QA web server AUQLDDC01QA2WI)
+## 1. Server and IIS (QA web server <QA web server>)
 
 | Item | Value | Who set it |
 |---|---|---|
 | IIS site / app pool | `JbsContracts` / `JbsContracts` (No Managed Code, integrated pipeline, AlwaysRunning, no idle time-out, load user profile on) | Pool identity set by IT (Clayton); the rest re-applied by every deploy |
-| App pool identity | `AMH\svc_jbsai_qa` | IT, in IIS Manager (so no `IIS_APP_POOL_PASSWORD` secret is needed) |
+| App pool identity | `DOMAIN\<QA service account>` | IT, in IIS Manager (so no `IIS_APP_POOL_PASSWORD` secret is needed) |
 | Folders | app `C:\inetpub\JbsContracts\app`; data `C:\inetpub\JbsContracts\Data` (documents, `Keys`, `SolutionPacks`, setup state); logs `C:\inetpub\JbsContracts\logs` (daily `log-YYYYMMDD.txt`) | IT created; deploy grants the pool Modify and resets the `Keys` files' permissions every run |
-| Binding / certificate | `https:*:443:jbs-contracts-qa.jbssa.com.au`, thumbprint `409A784432142E96CD8D5FDCBEEC7AC0870411A1` | IT issued the certificate; deploy binds it |
+| Binding / certificate | `https:*:443:<QA site address>`, thumbprint the QA certificate's thumbprint (kept privately) | IT issued the certificate; deploy binds it |
 | Authentication | Windows Authentication on, Anonymous off; Anonymous only on `/warmup` (Application Initialization) | Deploy |
 | Prerequisites | .NET 10 Hosting Bundle (AspNetCoreModuleV2), IIS Windows Authentication feature | IT |
-| GitHub runner | Self-hosted, label `iis-qa`, runs as `AMH\svc_jbsai_qa` (the same account as the pool in QA), work folder `C:\deploy\JBSContracts`, local administrator for IIS changes | IT |
+| GitHub runner | Self-hosted, label `iis-qa`, runs as `DOMAIN\<QA service account>` (the same account as the pool in QA), work folder `C:\deploy\JBSContracts`, local administrator for IIS changes | IT |
 
-## 2. Database (SQL Server AUQLDDC01QA2Xi, SQL Server 17.0.4065.4)
+## 2. Database (SQL Server <QA SQL Server>, SQL Server 17.0.4065.4)
 
-- Database `JBSContracts`, created by the DBA; Windows integrated authentication; connection string `Server=AUQLDDC01QA2Xi;Database=JBSContracts;Integrated Security=True;Encrypt=True;TrustServerCertificate=True` (no password, ever).
-- Roles: `AMH\svc_jbsai_qa` has `db_ddladmin`, `db_datareader`, `db_datawriter` (it is both the deploy and the runtime account in QA). No db_owner, no `CREATE ROLE`, no security policies (Row-Level Security removed, ADR-0044).
+- Database `JBSContracts`, created by the DBA; Windows integrated authentication; connection string `Server=<QA SQL Server>;Database=JBSContracts;Integrated Security=True;Encrypt=True;TrustServerCertificate=True` (no password, ever).
+- Roles: `DOMAIN\<QA service account>` has `db_ddladmin`, `db_datareader`, `db_datawriter` (it is both the deploy and the runtime account in QA). No db_owner, no `CREATE ROLE`, no security policies (Row-Level Security removed, ADR-0044).
 - The deploy creates the tables itself on an empty database (`deploy-migrate`) and stops, without touching the site, if a release would change an existing database (old app: followed docs/UPGRADE_RUNBOOK.md).
 - Outstanding: `TrustServerCertificate=True` stays until IT issues a trusted certificate for the SQL Server.
 
 ## 3. Email
 
-Anonymous relay `email.jbssa.com.au`, port 25, STARTTLS, sender `no-reply@jbssa.com.au`, no username or password (port 25 offers no login). Tested end to end: the setup test message arrived (ADR-0048).
+Anonymous relay `<JBS email relay>`, port 25, STARTTLS, sender `no-reply@jbssa.com.au`, no username or password (port 25 offers no login). Tested end to end: the setup test message arrived (ADR-0048).
 
 ## 4. GitHub (repository Jeffa90/ContractMGMT, environment `QA`)
 
@@ -37,10 +39,10 @@ Deployment branch: `main` only. Production runs only from a manual run of the De
 |---|---|
 | `IIS_SITE_NAME` / `IIS_APP_POOL` | `JbsContracts` |
 | `IIS_SITE_PATH` | `C:\inetpub\JbsContracts\app` |
-| `IIS_BINDING` | `https:*:443:jbs-contracts-qa.jbssa.com.au` |
-| `IIS_CERT_THUMBPRINT` | `409A784432142E96CD8D5FDCBEEC7AC0870411A1` |
-| `IIS_APP_POOL_USER` | `AMH\svc_jbsai_qa` |
-| `SMOKE_TEST_URL` | `https://jbs-contracts-qa.jbssa.com.au/health/live` |
+| `IIS_BINDING` | `https:*:443:<QA site address>` |
+| `IIS_CERT_THUMBPRINT` | the QA certificate's thumbprint (kept privately) |
+| `IIS_APP_POOL_USER` | `DOMAIN\<QA service account>` |
+| `SMOKE_TEST_URL` | `https://<QA site address>/health/live` |
 | `SETUP_ANSWERS_FILE` | docs/jbs/setup-answers.qa.json (old app only; not used by JBS Contracts) |
 | `APPENV_Ecp__Mode` | `Production` |
 | `APPENV_Ecp__DataDirectory` | `C:\inetpub\JbsContracts\Data` |
@@ -55,7 +57,7 @@ Deployment branch: `main` only. Production runs only from a manual run of the De
 | `APPENV_Ecp__Recovery__Mode` | `External` |
 | `APPENV_Ecp__Email__AllowAnonymousRelay` | `true` (ADR-0048) |
 | `APPENV_Documents__Scanner__Provider` | `external` (JBS scans before upload, ADR-0049) |
-| `APPENV_Ecp__Security__FailsafeAdmins__0__Account` / `__DisplayName` / `__Email` | the owner's `AMH\` logon, name and work email (add `__1__`, `__2__` for more) |
+| `APPENV_Ecp__Security__FailsafeAdmins__0__Account` / `__DisplayName` / `__Email` | the owner's `DOMAIN\` logon, name and work email (add `__1__`, `__2__` for more) |
 
 **Secrets:** none needed. (`IIS_APP_POOL_PASSWORD` only if a deploy must create the pool itself; `PACK_SIGNING_KEY` no longer needed, ADR-0047.)
 
@@ -66,7 +68,7 @@ Deployment branch: `main` only. Production runs only from a manual run of the De
 1. IT: server prerequisites, folders, certificate, runner as the service account, app pool identity set in IIS Manager; DBA: empty database and the three roles.
 2. Set the GitHub variables above.
 3. Push to `main` (or run Deploy by hand). The deploy creates the tables, copies the site and runs setup.
-4. Each failsafe administrator opens `https://jbs-contracts-qa.jbssa.com.au/Account/WindowsSignIn?testProvider=windows` once from their own PC.
+4. Each failsafe administrator opens `https://<QA site address>/Account/WindowsSignIn?testProvider=windows` once from their own PC.
 5. Run the deploy again; read any readiness warnings in the log, write a reason for each (owner's call), add them to the answers file, deploy again until "Setup is complete."
 
 ## 6. Problems hit and their fixes (don't repeat them)

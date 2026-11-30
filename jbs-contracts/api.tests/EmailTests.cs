@@ -83,13 +83,13 @@ public sealed class EmailTests(AppFixture app)
             Email = new EmailSettings { Host = "127.0.0.1", Port = server.Port, From = "no-reply@jbssa.com.au", FromName = "JBS Contracts" },
         };
         var content = EmailWording.Compose("AccessGranted", "You've been given access to JBS Contracts", "Hi {First name},\n\n{Added by} has added you.",
-            new Dictionary<string, string?> { ["First name"] = "Sam", ["Added by"] = "Jeff Judd" }, "https://jbs-contracts-qa.jbssa.com.au");
+            new Dictionary<string, string?> { ["First name"] = "Sam", ["Added by"] = "Jeff Judd" }, "https://contracts.example.com");
         await new SmtpEmailSender(settings).SendAsync(new OutgoingEmail(1, "sam.lee@example.com", "Sam Lee", content.Subject, content.Text, content.Html), Ct);
         var received = await server.Received.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.Contains("MAIL FROM:<no-reply@jbssa.com.au>", received);
         Assert.Contains("RCPT TO:<sam.lee@example.com>", received);
         Assert.Contains("You've been given access to JBS Contracts", received);
-        Assert.Contains("https://jbs-contracts-qa.jbssa.com.au", received);
+        Assert.Contains("https://contracts.example.com", received);
     }
 
     /// <summary>A minimal SMTP server for one message (no TLS offered, so the sender carries on in plain text, as STARTTLS-when-available allows).</summary>

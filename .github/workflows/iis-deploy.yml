@@ -105,6 +105,11 @@ jobs:
           # 2. Database scripts, as this runner's account (the migration identity), before any file is copied.
           #    Each script runs once, in a transaction, and must work with the version of the app that is still running.
           & "$env:GITHUB_WORKSPACE\scripts\ci\Invoke-SqlMigrations.ps1" -ConnectionString $connectionString -ScriptsPath (Join-Path $package "database")
+          #    Production only (D-138): its own scripts after the numbered ones, for example the Legal conversation and approvals
+          #    strictly append-only, with no exception for QA's "Clear QA data".
+          if ("${{ inputs.environment }}" -eq "Production") {
+            & "$env:GITHUB_WORKSPACE\scripts\ci\Invoke-SqlMigrations.ps1" -ConnectionString $connectionString -ScriptsPath (Join-Path $package "database\production")
+          }
 
           # 3. The folder for JBS's own font files (copied there by hand once; never in the repository, decision D-34).
           $fonts = Join-Path $dataPath "fonts"

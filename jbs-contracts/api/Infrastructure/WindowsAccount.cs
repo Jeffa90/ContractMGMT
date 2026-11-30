@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace JbsContracts.Api.Infrastructure;
 
-/// <summary>Windows logons in DOMAIN\user form, e.g. AMH\jsmith. Matching is case-insensitive.</summary>
+/// <summary>Windows logons in DOMAIN\user form, e.g. DOMAIN\jsmith. Matching is case-insensitive.</summary>
 public static partial class WindowsAccount
 {
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,14}$")]
@@ -12,7 +12,7 @@ public static partial class WindowsAccount
     private static partial Regex UserPattern();
 
     /// <summary>
-    /// Accepts "AMH\jsmith", "amh\jsmith" or just "jsmith" (the default domain is put in front).
+    /// Accepts "DOMAIN\jsmith", "domain\jsmith" or just "jsmith" (the default domain is put in front).
     /// Returns the logon with the domain in capitals and the user name as typed.
     /// </summary>
     public static bool TryNormalise(string? input, string? defaultDomain, out string account)

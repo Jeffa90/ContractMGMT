@@ -152,6 +152,8 @@ public sealed class ReminderJob(Db db, AuditLog audit, AppSettings settings, Tim
         public string? RenewalDecision { get; set; }
         public DateTime? PlannedEndDate { get; set; }
         public string? EndedReason { get; set; }
+        public bool AutoRenews { get; set; }
+        public int? RenewalTermMonths { get; set; }
     }
 
     private sealed class Wording
@@ -226,14 +228,15 @@ public sealed class ReminderJob(Db db, AuditLog audit, AppSettings settings, Tim
         var groupHead = people.Values.FirstOrDefault(p => p.IsGroupHead);
         var contracts = await c.QueryAsync<Row>("""
             SELECT k.Id, k.Reference, k.Title, s.Name AS SupplierName, k.OwnerId, o.Name AS OwnerName, k.BackupOwnerId, k.EndDate, k.IsEvergreen, k.NoticePeriodDays,
-                   k.ReviewDate, k.RenewalDecision, k.PlannedEndDate
+                   k.ReviewDate, k.RenewalDecision, k.PlannedEndDate, k.AutoRenews, k.RenewalTermMonths
             FROM contracts.Contract k JOIN contracts.Person o ON o.Id = k.OwnerId LEFT JOIN contracts.Supplier s ON s.Id = k.SupplierId
             WHERE k.Stage = N'Effective'
             """, transaction: tx);
         var sent = 0;
         foreach (var k in contracts)
         {
-            var undecided = k.RenewalDecision is null;
+            // A contract that rolls on monthly and the like has nothing to give notice for (D-136): no notice or end-date emails.
+            var undecided = k.RenewalDecision is null && !RenewalEndpoints.RollsOn(k.AutoRenews, k.RenewalTermMonths, k.NoticePeriodDays);
             var anchor = k.IsEvergreen ? k.ReviewDate : k.EndDate;
             if (undecided && k.NoticePeriodDays is { } notice && anchor is { } a)
             {

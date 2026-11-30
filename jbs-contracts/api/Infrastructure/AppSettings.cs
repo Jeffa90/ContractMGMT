@@ -20,7 +20,7 @@ public sealed class AppSettings
     /// <summary>Admins may load fictional demo data (Home, "Load demo data"). QA and local only; never in Production.</summary>
     public bool AllowDemoData { get; init; }
 
-    /// <summary>The address people open, used for links in emails (e.g. https://jbs-contracts-qa.jbssa.com.au).</summary>
+    /// <summary>The address people open, used for links in emails (for example https://contracts.example.com).</summary>
     public string? SiteUrl { get; init; }
     /// <summary>The JBS mail relay. When no host is set, emails are kept in the outbox and logged, not sent (local development and tests).</summary>
     public EmailSettings Email { get; init; } = new();
@@ -28,7 +28,7 @@ public sealed class AppSettings
     public string? FontsDirectory => string.IsNullOrWhiteSpace(DataDirectory) ? null : Path.Combine(DataDirectory, "fonts");
     public string? DocumentsDirectory => string.IsNullOrWhiteSpace(DataDirectory) ? null : Path.Combine(DataDirectory, "documents");
 
-    /// <summary>The domain typed in front of a logon when an admin types just the user name, e.g. AMH. Taken from the first admins.</summary>
+    /// <summary>The domain typed in front of a logon when an admin types just the user name, e.g. the company domain. Taken from the first admins.</summary>
     public string? DefaultDomain => FirstAdmins
         .Select(a => WindowsAccount.TryNormalise(a.Account, null, out var account) ? account.Split('\\')[0] : null)
         .FirstOrDefault(d => d is not null);

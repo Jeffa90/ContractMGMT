@@ -106,6 +106,9 @@ export type ContractListItem = {
   /** After its end date it carries on under the same terms until replaced (D-121). */
   continuesUntilReplaced: boolean
   noticeDeadline: string | null
+  /** Renews automatically for a term no longer than its notice period: no notice deadline (D-136). */
+  rollsOn: boolean
+  renewalTermMonths: number | null
   updatedUtc: string
   whoseTurn: WhoseTurn | null
   legalPersonName: string | null
@@ -159,6 +162,8 @@ export type Contract = {
   /** The review is this many months before the end date and moves with it (D-105). */
   reviewMonthsBeforeEnd: number | null
   noticeDeadline: string | null
+  /** Renews automatically for a term no longer than its notice period: no notice deadline (D-136). */
+  rollsOn: boolean
   needsLegalReview: boolean
   stage: Stage
   stageName: string
@@ -406,4 +411,9 @@ export type VariationDetail = {
 export function isContinuing(c: { stage: string; continuesUntilReplaced: boolean; isEvergreen: boolean; endDate: string | null }, decided = false): boolean {
   if (c.stage !== 'Effective' || !c.continuesUntilReplaced || c.isEvergreen || !c.endDate || decided) return false
   return c.endDate < new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' })
+}
+
+/** "Renews monthly" or "Renews every 3 months" (D-136). */
+export function rollsOnText(termMonths: number | null): string {
+  return termMonths === 1 || termMonths === null ? 'Renews monthly' : `Renews every ${termMonths} months`
 }

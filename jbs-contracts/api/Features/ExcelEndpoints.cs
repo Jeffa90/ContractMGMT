@@ -136,7 +136,7 @@ public static class ExcelEndpoints
     private static Kind People() => new(
         "people", "people", "People",
         [
-            new("Windows logon", "Required. The username (for example jsmith); the domain is added for you. Or type it in full, for example AMH\\jsmith.", 24),
+            new("Windows logon", "Required. The username (for example jsmith); the domain is added for you. Or type it in full, for example DOMAIN\\jsmith.", 24),
             new("Name", "Required for someone new.", 26), new("Email", "Required for someone new. Reminders and approvals go here.", 32),
             new("Contract owner", "Yes or No", 15), new("Legal", "Yes or No", 10), new("Approver", "Yes or No", 11),
             new("Group Head", "Yes or No. Only one person can be Group Head; it implies Approver.", 12), new("Admin", "Yes or No", 10),

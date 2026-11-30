@@ -170,7 +170,7 @@ public static class PeopleEndpoints
         if (!WindowsAccount.TryNormalise(body.Account, domain, out var account))
             fields["account"] = string.IsNullOrWhiteSpace(body.Account)
                 ? "Add their Windows logon."
-                : domain is null ? "Type the Windows logon as DOMAIN\\username, for example AMH\\jsmith." : $"Type just their username (for example jsmith) or {domain}\\username.";
+                : domain is null ? "Type the Windows logon as DOMAIN\\username, for example DOMAIN\\jsmith." : $"Type just their username (for example jsmith) or {domain}\\username.";
         var name = (body.Name ?? "").Trim();
         if (name.Length == 0) fields["name"] = "Add their name.";
         else if (name.Length > 200) fields["name"] = "Keep the name under 200 characters.";

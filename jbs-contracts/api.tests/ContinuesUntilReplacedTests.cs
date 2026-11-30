@@ -68,4 +68,31 @@ public sealed class ContinuesUntilReplacedTests(AppFixture app)
         var changed = await db.ExecuteScalarAsync<string>("SELECT TOP (1) Summary FROM contracts.AuditEvent WHERE ContractId = @carries AND Action = N'contract.changed' ORDER BY Id DESC", new { carries });
         Assert.Contains("continues until replaced from yes to no", changed);
     }
+    [Fact]
+    public async Task A_contract_that_renews_monthly_with_longer_notice_rolls_on_with_no_notice_deadline()
+    {
+        // D-136: renews automatically every month, 90 days' notice: notice can never come before the next end date, so it isn't overdue.
+        var u = Unique("r");
+        var user = Unique("ro");
+        await app.AddPersonAsync(user, $"Rolf Rolls {u[^4..]}", new { contractOwner = true, legal = false, approver = false, groupHead = false, admin = false, auditor = false });
+        using var owner = app.ClientFor($@"TEST\{user}");
+        var end = Today.AddDays(12).ToString("yyyy-MM-dd");
+        var rolls = (await OkAsync(owner.PostAsJsonAsync("/api/contracts", new { title = $"Rolls {u}", endDate = end, noticePeriodDays = 90, autoRenews = true, renewalTermMonths = 1 }, Ct))).GetProperty("id").GetInt32();
+        var yearly = (await OkAsync(owner.PostAsJsonAsync("/api/contracts", new { title = $"Yearly {u}", endDate = end, noticePeriodDays = 90, autoRenews = true, renewalTermMonths = 12 }, Ct))).GetProperty("id").GetInt32();
+        await using var db = await app.OpenAsync();
+        await db.ExecuteAsync("UPDATE contracts.Contract SET Stage = N'Effective' WHERE Id IN @ids", new { ids = new[] { rolls, yearly } });
+
+        var k = (await OkAsync(owner.GetAsync($"/api/contracts/{rolls}", Ct))).GetProperty("contract");
+        Assert.True(k.GetProperty("rollsOn").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, k.GetProperty("noticeDeadline").ValueKind);
+        // A yearly one with the same notice still has its deadline (passed: it's overdue).
+        Assert.False((await OkAsync(owner.GetAsync($"/api/contracts/{yearly}", Ct))).GetProperty("contract").GetProperty("rollsOn").GetBoolean());
+
+        var renewals = (await OkAsync(owner.GetAsync("/api/renewals?days=180&mine=true", Ct))).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32()).ToList();
+        Assert.DoesNotContain(rolls, renewals);
+        Assert.Contains(yearly, renewals);
+        var urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
+        Assert.DoesNotContain(rolls, urgent);
+        Assert.Contains(yearly, urgent);
+    }
 }

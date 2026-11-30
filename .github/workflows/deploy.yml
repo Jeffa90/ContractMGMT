@@ -99,8 +99,9 @@ jobs:
           dotnet restore api/JbsContracts.Api.csproj --locked-mode
           dotnet publish api/JbsContracts.Api.csproj -c Release --no-restore -o "$RUNNER_TEMP/package/app"
           test -f "$RUNNER_TEMP/package/app/wwwroot/index.html" || { echo "::error::The front end is missing from the package."; exit 1; }
-          mkdir -p "$RUNNER_TEMP/package/database"
+          mkdir -p "$RUNNER_TEMP/package/database/production"
           cp database/*.sql "$RUNNER_TEMP/package/database/"
+          cp database/production/*.sql "$RUNNER_TEMP/package/database/production/"
       - name: Record the build manifest (commit, run and a SHA-256 for every file)
         env:
           APP: ${{ runner.temp }}/package/app

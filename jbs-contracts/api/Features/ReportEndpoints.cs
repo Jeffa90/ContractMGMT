@@ -123,7 +123,8 @@ public static class ReportEndpoints
         public string? LegalOutcome { get; set; }
         public string? LegacyReference { get; set; }
 
-        public DateTime? NoticeDeadline => NoticePeriodDays is not { } n ? null : (IsEvergreen ? ReviewDate : EndDate) is { } a ? a.AddDays(-n) : null;
+        public DateTime? NoticeDeadline => NoticePeriodDays is not { } n || RenewalEndpoints.RollsOn(AutoRenews, RenewalTermMonths, n) ? null
+            : (IsEvergreen ? ReviewDate : EndDate) is { } a ? a.AddDays(-n) : null;
         public string? FamilyCategoryName { get; set; }
         public string? OtherCategories { get; set; }
         public string? Category => CategoryName is null ? null : string.Join(" > ", new[] { FamilyCategoryName, ParentCategoryName, CategoryName }.OfType<string>());

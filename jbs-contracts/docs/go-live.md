@@ -15,7 +15,7 @@ The same as QA (configuration record, sections 1 and 2), with these differences.
 | Item | Production | Notes |
 |---|---|---|
 | Web server | A Windows server with IIS, the .NET 10 Hosting Bundle and IIS Windows Authentication | Same prerequisites as QA |
-| Site address and certificate | A Production name (for example `jbs-contracts.jbssa.com.au`), a DNS record and a certificate for it | The deploy binds the certificate by its thumbprint |
+| Site address and certificate | A Production name (for example `<Production site address>`), a DNS record and a certificate for it | The deploy binds the certificate by its thumbprint |
 | Folders | App `C:\inetpub\JbsContracts\app`, data `C:\inetpub\JbsContracts\Data`, logs `C:\inetpub\JbsContracts\logs` | The deploy grants the app pool Read on the app folder and Modify on data and logs |
 | App pool identity | A Production service account, set in IIS Manager | Runs the website |
 | GitHub runner | A self-hosted runner on the Production web server, label `iis-prod`, as **a different account from the app pool** (decision 25 Nov), local administrator for IIS changes | Runs the deploy and the database scripts |
@@ -39,19 +39,19 @@ In GitHub, Settings, Environments, create **Production**:
 |---|---|
 | `IIS_SITE_NAME` / `IIS_APP_POOL` | `JbsContracts` |
 | `IIS_SITE_PATH` | `C:\inetpub\JbsContracts\app` |
-| `IIS_BINDING` | `https:*:443:jbs-contracts.jbssa.com.au` |
+| `IIS_BINDING` | `https:*:443:<Production site address>` |
 | `IIS_CERT_THUMBPRINT` | the Production certificate's thumbprint |
-| `IIS_APP_POOL_USER` | the Production app pool account, `AMH\...` |
-| `SMOKE_TEST_URL` | `https://jbs-contracts.jbssa.com.au/health/live` |
+| `IIS_APP_POOL_USER` | the Production app pool account, `DOMAIN\...` |
+| `SMOKE_TEST_URL` | `https://<Production site address>/health/live` |
 | `APPENV_Database__ConnectionString` | `Server=<Production SQL Server>;Database=JBSContracts;Integrated Security=True;Encrypt=True` (no password, ever; the deploy refuses one) |
 | `APPENV_Contracts__DataDirectory` | `C:\inetpub\JbsContracts\Data` |
 | `APPENV_Contracts__Logging__Directory` | `C:\inetpub\JbsContracts\logs` |
 | `APPENV_Contracts__Logging__FileName` / `__RetainedFiles` | `log-.txt` / `31` |
-| `APPENV_Contracts__SiteUrl` | `https://jbs-contracts.jbssa.com.au` (used for links in emails) |
-| `APPENV_Contracts__Email__Host` | `email.jbssa.com.au` |
+| `APPENV_Contracts__SiteUrl` | `https://<Production site address>` (used for links in emails) |
+| `APPENV_Contracts__Email__Host` | `<the JBS email relay>` |
 | `APPENV_Contracts__Email__Port` | `25` |
 | `APPENV_Contracts__Email__From` / `__FromName` | `no-reply@jbssa.com.au` / `JBS Contracts` |
-| `APPENV_Contracts__FirstAdmins__0__Account` / `__DisplayName` / `__Email` | the first admin's `AMH\` logon, name and work email (add `__1__`, `__2__` for more) |
+| `APPENV_Contracts__FirstAdmins__0__Account` / `__DisplayName` / `__Email` | the first admin's `DOMAIN\` logon, name and work email (add `__1__`, `__2__` for more) |
 
 **Never set on Production:** `APPENV_Contracts__AuthMode` or `APPENV_Contracts__ApplyDatabaseScripts` (the deploy refuses them; they're for a developer's computer), `APPENV_Contracts__AllowDemoData` (ignored in Production anyway: demo data and Try as are always off there), or `RESET_DATABASE_CONFIRM` (it was a one-off for QA).
 
@@ -68,7 +68,9 @@ JBS's own fonts aren't in the repository (they're licensed and the repository is
 3. **Jeff:** in GitHub, Actions, **Deploy**, Run workflow on `main` with **promote-to-production** ticked. It deploys to QA first; only if QA succeeds does it wait for the Production reviewer.
 4. **Reviewer:** approve. The deploy runs the database scripts (as the runner account), copies the site, configures IIS and checks `/health/live`, which also checks the database. If the check fails, the log prints the IIS and .NET errors.
 5. **Each first admin:** open the site from their own PC. They're signed in by name.
-6. **Admins:** add people (Admin, People, or import them from Excel), fill the lists (categories, agreement types, business units, sites), then load the old contracts (section 9).
+6. **Admins:** add people (Admin, People, or import them from Excel), fill the lists (categories, agreement types, business units, sites), then load the old contracts (section 9). When every contract and file is in, click **Switch the import off** at the bottom of Import old contracts (D-137).
+
+The deploy also runs the Production-only database scripts in `jbs-contracts/database/production` (D-138): in Production the Legal conversation and approvals can never be deleted, whatever the session.
 
 ## 6. Backups (DBA and IT)
 

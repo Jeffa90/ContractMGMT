@@ -39,7 +39,7 @@ const topics = {
         </p>
         <ol>
           <li>Click <strong>Add person</strong>.</li>
-          <li>Type their Windows username. The domain (for example AMH\) is filled in for you.</li>
+          <li>Type their Windows username. The domain is filled in for you.</li>
           <li>Add their name and work email (reminders and approvals go there).</li>
           <li>Tick what they can do, then click <strong>Add person</strong>.</li>
         </ol>
@@ -371,6 +371,10 @@ const topics = {
           </li>
         </ol>
         <p>Every contract and file is recorded in its Activity and the audit trail, with the file it came from.</p>
+        <p>
+          <strong>When the move is done</strong>, click <strong>Switch the import off</strong> at the bottom, so nothing more comes in this way. Nothing
+          already imported changes, and an admin can <strong>Switch it back on</strong>.
+        </p>
       </>
     ),
   },

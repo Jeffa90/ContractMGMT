@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { errorText, fieldErrors, useAction } from '@/lib/actions'
 import { ApiError } from '@/lib/api'
-import { isContinuing, type ContractDetail, type RenewalDecision } from '@/lib/contracts'
+import { isContinuing, rollsOnText, type ContractDetail, type RenewalDecision } from '@/lib/contracts'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { Dialog } from './Dialog'
 import { StartVariationButton } from './LockedChanges'
@@ -86,7 +86,9 @@ export function RenewalCard({ data, openDecision }: { data: ContractDetail; open
           No decision yet.{' '}
           {isContinuing(c)
             ? `Its original term ended on ${formatDate(c.endDate!)}. It continues under the same terms until a new agreement replaces it: renew or renegotiate when you're ready.`
-            : c.noticeDeadline
+            : c.rollsOn
+              ? `${rollsOnText(c.renewalTermMonths)}, so there's no notice deadline. To stop it, give notice and use End early.`
+              : c.noticeDeadline
               ? `Decide before the notice deadline, ${formatDate(c.noticeDeadline)}.`
               : c.endDate
                 ? `It ends on ${formatDate(c.endDate)}${c.continuesUntilReplaced ? ', then continues under the same terms until replaced' : ''}.`

@@ -131,8 +131,18 @@ public static class LegacyImportEndpoints
         var (me, refusal) = await ApiResults.RequirePersonAsync(current, db);
         if (refusal is not null) return refusal;
         if (!me!.IsAdmin) return ApiResults.NotAllowed("Only admins can import old contracts.");
+        await using (var c = await db.OpenAsync())
+            if (!await IsOnAsync(c)) return ApiResults.NotAllowed(SwitchedOff);
         return await then(me);
     }
+
+    /// <summary>D-137: once the move from the old system is done, an admin switches the import (contracts and files) off.</summary>
+    private static async Task<bool> IsOnAsync(SqlConnection c, SqlTransaction? tx = null) =>
+        await c.ExecuteScalarAsync<string?>("SELECT Value FROM contracts.AppSetting WHERE Name = N'LegacyImport'", transaction: tx) != "Off";
+
+    private const string SwitchedOff = "The import of old contracts is switched off. An admin can switch it back on under Import old contracts.";
+
+    public sealed record ImportSwitch(bool On);
 
     /// <summary>The uploaded spreadsheet as an Excel workbook stream (a CSV is converted), or a plain problem.</summary>
     private static async Task<(Stream? Book, string FileName, string? Problem)> SheetAsync(IFormCollection form)
@@ -604,6 +614,35 @@ public static class LegacyImportEndpoints
 
     public static void MapLegacyImportEndpoints(this IEndpointRouteBuilder app)
     {
+        // Whether the import is on (D-137). Admins only, like the import itself.
+        app.MapGet("/api/import/legacy/status", async (CurrentUser current, Db db) =>
+        {
+            var (me, refusal) = await ApiResults.RequirePersonAsync(current, db);
+            if (refusal is not null) return refusal;
+            if (!me!.IsAdmin) return ApiResults.NotAllowed("Only admins can import old contracts.");
+            await using var c = await db.OpenAsync();
+            return Results.Ok(new { on = await IsOnAsync(c) });
+        });
+        app.MapPut("/api/import/legacy/status", async (ImportSwitch body, CurrentUser current, Db db, AuditLog audit) =>
+        {
+            var (me, refusal) = await ApiResults.RequirePersonAsync(current, db);
+            if (refusal is not null) return refusal;
+            if (!me!.IsAdmin) return ApiResults.NotAllowed("Only admins can switch the import of old contracts on or off.");
+            await using var c = await db.OpenAsync();
+            await using var tx = await Db.BeginWriteAsync(c);
+            if (await IsOnAsync(c, tx) == body.On) return Results.Ok(new { on = body.On });
+            await c.ExecuteAsync("""
+                MERGE contracts.AppSetting AS t USING (SELECT N'LegacyImport' AS Name) AS s ON t.Name = s.Name
+                WHEN MATCHED THEN UPDATE SET Value = @value, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                WHEN NOT MATCHED THEN INSERT (Name, Value, UpdatedById) VALUES (N'LegacyImport', @value, @me);
+                """, new { value = body.On ? "On" : "Off", me = me.Id }, tx);
+            await audit.WriteAsync(c, tx, me.AsActor(), "import.switched", "AppSetting", null,
+                body.On ? $"{me.Name} switched the import of old contracts back on." : $"{me.Name} switched the import of old contracts off (the move from the old system is done).",
+                new { on = body.On });
+            await tx.CommitAsync();
+            return Results.Ok(new { on = body.On });
+        });
+
         // Step 1a: the spreadsheet's columns, with examples, the fields they can go to, and a suggested match (remembered or by name).
         app.MapPost("/api/import/legacy/columns", async (HttpRequest request, CurrentUser current, Db db) => await AdminAsync(current, db, async me =>
         {

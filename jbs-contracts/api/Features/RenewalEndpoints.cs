@@ -187,7 +187,7 @@ public static class RenewalEndpoints
             await using var c = await db.OpenAsync();
             var rows = await c.QueryAsync<RenewalRow>($"""
                 SELECT k.Id, k.Reference, k.Title, s.Name AS SupplierName, o.Name AS OwnerName, k.OwnerId, k.BackupOwnerId, k.EndDate, k.IsEvergreen, k.ReviewDate,
-                       k.NoticePeriodDays, k.RenewalDecision, k.PlannedEndDate, k.Value, k.CurrencyCode, k.IsConfidential, k.ContinuesUntilReplaced
+                       k.NoticePeriodDays, k.RenewalDecision, k.PlannedEndDate, k.Value, k.CurrencyCode, k.IsConfidential, k.ContinuesUntilReplaced, k.AutoRenews, k.RenewalTermMonths
                 FROM contracts.Contract k LEFT JOIN contracts.Supplier s ON s.Id = k.SupplierId JOIN contracts.Person o ON o.Id = k.OwnerId
                 WHERE k.Stage = N'Effective' AND {ContractAccess.VisibleSql("k")} {(mine == true ? "AND (k.OwnerId = @meId OR k.BackupOwnerId = @meId)" : "")}
                 """, ContractAccess.Params(me!));
@@ -225,7 +225,20 @@ public static class RenewalEndpoints
         public string CurrencyCode { get; set; } = "AUD";
         public bool IsConfidential { get; set; }
         public bool ContinuesUntilReplaced { get; set; }
+        public bool AutoRenews { get; set; }
+        public int? RenewalTermMonths { get; set; }
     }
+
+    /// <summary>
+    /// D-136: a contract that renews automatically for a term no longer than its notice period (for example monthly, with 90 days'
+    /// notice) rolls on: notice can never be given before the next end date, so it has no notice deadline, is never overdue and
+    /// gets no notice or end-date reminders. It reads "Renews monthly" (or "every N months").
+    /// </summary>
+    public static bool RollsOn(bool autoRenews, int? termMonths, int? noticeDays) =>
+        autoRenews && termMonths is { } t && noticeDays is { } n && n >= t * 28;
+
+    /// <summary>The SQL form of RollsOn, for contract alias k.</summary>
+    public const string RollsOnSql = "(k.AutoRenews = 1 AND k.RenewalTermMonths IS NOT NULL AND k.NoticePeriodDays >= k.RenewalTermMonths * 28)";
 
     /// <summary>
     /// The date that matters for renewing: a planned end date, else the notice deadline, else the end date. A contract that continues
@@ -235,6 +248,7 @@ public static class RenewalEndpoints
     {
         if (r.PlannedEndDate is { } planned) return ("Ends", DateOnly.FromDateTime(planned));
         if (r.ContinuesUntilReplaced && !r.IsEvergreen && r.EndDate is { } ended && DateOnly.FromDateTime(ended) < today) return ("Continuing", DateOnly.FromDateTime(ended));
+        if (RollsOn(r.AutoRenews, r.RenewalTermMonths, r.NoticePeriodDays)) return ("Rolls", null); // nothing to act on (D-136)
         var anchor = r.IsEvergreen ? r.ReviewDate : r.EndDate;
         if (r.NoticePeriodDays is { } n && anchor is { } a) return ("Notice", DateOnly.FromDateTime(a.AddDays(-n)));
         return r.IsEvergreen || r.EndDate is null ? ("End", null) : ("End", DateOnly.FromDateTime(r.EndDate.Value));

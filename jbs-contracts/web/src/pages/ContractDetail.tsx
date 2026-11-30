@@ -14,7 +14,7 @@ import { RenewalCard } from '@/components/Renewal'
 import { Alert, Button, Card, EmptyState, Field, Skeleton } from '@/components/ui'
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { documentKinds, isContinuing, journey, uploadDocument, withAddedKinds, type Contract, type ContractDetail, type ContractDocument, type Lists } from '@/lib/contracts'
+import { documentKinds, isContinuing, journey, rollsOnText, uploadDocument, withAddedKinds, type Contract, type ContractDetail, type ContractDocument, type Lists } from '@/lib/contracts'
 import { dayCount, daysUntil, formatBytes, formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
 import { arrange, type Layout, type LayoutField } from '@/lib/layout'
 import { useMe } from '@/lib/me'
@@ -254,10 +254,13 @@ function Detail({ data, layout }: { data: ContractDetail; layout: Layout }) {
                 ? 'Evergreen'
                 : continuing
                   ? 'Continuing until replaced'
-                  : c.endDate
+                  : c.rollsOn
+                    ? rollsOnText(c.renewalTermMonths)
+                    : c.endDate
                     ? `${c.autoRenews ? 'Renews' : 'Ends'} ${formatDate(c.endDate)}`
                     : 'No end date yet'}
               {continuing && c.endDate && <span className="block text-xs font-normal text-muted-foreground">Original term ended {formatDate(c.endDate)}</span>}
+              {c.rollsOn && c.endDate && <span className="block text-xs font-normal text-muted-foreground">Next on {formatDate(c.endDate)}; no notice deadline</span>}
               {c.noticeDeadline && <span className="block text-xs font-normal text-muted-foreground">Notice by {formatDate(c.noticeDeadline)}</span>}
             </dd>
           </div>

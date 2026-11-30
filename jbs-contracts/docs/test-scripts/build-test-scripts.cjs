@@ -9,7 +9,8 @@ const {
   LevelFormat, HeadingLevel, PageBreak, Footer, PageNumber, TableLayoutType, VerticalAlign,
 } = require('docx')
 
-const QA = 'https://jbs-contracts-qa.jbssa.com.au'
+// The QA address isn't kept in this public repository (D-139): set QA_URL when building copies to hand out internally.
+const QA = process.env.QA_URL
 const NAVY = '232378'
 const FONT = 'Arial'
 const PAGE_W = 11906 // A4
@@ -127,7 +128,7 @@ function intro(role) {
     new Paragraph({ children: [new TextRun({ text: 'JBS Contracts', font: FONT, size: 28, color: NAVY, bold: true })], spacing: { after: 40 } }),
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: `Testing: ${role.title}`, font: FONT })] }),
     p(role.who, { run: { color: '5B6280' } }),
-    bullet(`Open ${QA} (it signs you in automatically).`),
+    bullet(QA ? `Open ${QA} (it signs you in automatically).` : 'Open JBS Contracts on QA from the link your admin sent you (it signs you in automatically).'),
     bullet('There\'s no training: if you\'re not sure how to do something, click the **?** next to the page title, or **Help** in the menu.'),
     bullet('Tick **Works** or **Problem** for each step. Jot down anything confusing.'),
     bullet('It\'s all made-up test data, so you can\'t break anything. Use the practice contracts marked **Demo (no emails)**.'),

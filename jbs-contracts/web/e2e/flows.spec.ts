@@ -369,9 +369,13 @@ function zipOf(files: Record<string, string>): Buffer {
 test('Files from many ZIPs at once: one per contract, matched by the ZIP name, added one after another', async ({ page, api }, info) => {
   const list = (await (await api.get('/api/contracts?view=all')).json()) as { reference: string; stage: string }[]
   // Drafts take files; a locked contract raised here (not imported) is refused: it takes files through a Variation or an unlock.
-  const [a, b] = list.filter((k) => k.stage === 'Draft').slice(-2)
-  const locked = list.find((k) => k.stage === 'Effective')!
+  // Each project its own drafts (they run at the same time), and its own locked contract.
   const stamp = `${info.project.name}-${Date.now()}`
+  const draft = async (n: number) => (await (await api.post('/api/contracts', { data: { title: `ZIP files ${stamp} ${n}` } })).json()) as { reference: string; stage: string }
+  const [a, b] = [await draft(1), await draft(2)]
+  const at = Math.max(['phone-light', 'phone-dark', 'desktop-light', 'desktop-dark'].indexOf(info.project.name), 0)
+  const locked = list.filter((k) => k.stage === 'Effective')[at]
+  expect(a.reference && b.reference && locked).toBeTruthy()
   const zips = [a, b, locked].map((k) => ({
     name: `${k.reference}_Supply_agreement.zip`,
     mimeType: 'application/zip',

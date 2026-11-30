@@ -68,7 +68,7 @@ JBS's own fonts aren't in the repository (they're licensed and the repository is
 3. **Jeff:** in GitHub, Actions, **Deploy**, Run workflow on `main` with **promote-to-production** ticked. It deploys to QA first; only if QA succeeds does it wait for the Production reviewer.
 4. **Reviewer:** approve. The deploy runs the database scripts (as the runner account), copies the site, configures IIS and checks `/health/live`, which also checks the database. If the check fails, the log prints the IIS and .NET errors.
 5. **Each first admin:** open the site from their own PC. They're signed in by name.
-6. **Admins:** add people (Admin, People, or import them from Excel), fill the lists (categories, agreement types, business units, sites), then load the old contracts (section 9). When every contract and file is in, click **Switch the import off** at the bottom of Import old contracts (D-137).
+6. **Admins:** first untick **Email people when they're added** on People (D-142) and switch the reminder types off under Emails and reminders, so no one is emailed while you load; add people (Admin, People, or import them from Excel), fill the lists (categories, agreement types, business units, sites), then load the old contracts (section 9). When every contract and file is in, click **Switch the import off** at the bottom of Import old contracts (D-137). When you're ready to tell people, click **Send all now** on People (their welcome emails), tick the box again and switch the reminders back on.
 
 The deploy also runs the Production-only database scripts in `jbs-contracts/database/production` (D-138): in Production the Legal conversation and approvals can never be deleted, whatever the session.
 

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Search, UserPlus, Users } from 'lucide-react'
+import { MailClock, Search, Send, UserPlus, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -44,6 +44,65 @@ function RoleBadges({ roles }: { roles: Roles }) {
   )
 }
 
+/** D-142: hold back the welcome email while people and old contracts are loaded, then send it later. */
+function WelcomeEmails() {
+  const queryClient = useQueryClient()
+  const setting = useQuery({ queryKey: ['welcome-emails'], queryFn: () => api.get<{ on: boolean; pending: number }>('/api/settings/welcome-emails') })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['welcome-emails'] })
+    void queryClient.invalidateQueries({ queryKey: ['people'] })
+  }
+  const failed = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "That didn't work. Try again.")
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => api.put('/api/settings/welcome-emails', { on }),
+    onSuccess: (_, on) => {
+      refresh()
+      toast.success(on ? 'People you add are emailed straight away again.' : "People you add won't be emailed until you send it.")
+    },
+    onError: failed,
+  })
+  const send = useMutation({
+    mutationFn: () => api.post<{ sent: number }>('/api/people/welcome-emails', {}),
+    onSuccess: (r) => {
+      refresh()
+      toast.success(r.sent === 1 ? 'Welcome email sent to 1 person.' : `Welcome email sent to ${r.sent} people.`)
+    },
+    onError: failed,
+  })
+  if (!setting.data) return null
+  const { on, pending } = setting.data
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <Checkbox
+        label="Email people when they're added"
+        description="They get the You've been given access email with the link. Untick it while you load people and old contracts; tick it again when you're ready. Saved straight away."
+        checked={on}
+        disabled={toggle.isPending}
+        onChange={(v) => toggle.mutate(v)}
+      />
+      {pending > 0 && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-sm">
+            <MailClock aria-hidden className="size-4 text-warning" />
+            {pending === 1 ? "1 person hasn't had their welcome email yet." : `${pending} people haven't had their welcome email yet.`}
+          </p>
+          <Button icon={<Send aria-hidden className="size-4" />} loading={send.isPending} onClick={() => send.mutate()}>
+            {pending === 1 ? 'Send it now' : `Send all ${pending} now`}
+          </Button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function NotEmailed() {
+  return (
+    <Badge tone="warning" icon={<MailClock aria-hidden className="size-3.5" />}>
+      Not emailed yet
+    </Badge>
+  )
+}
+
 export function PeoplePage() {
   const { person: me } = useMe()
   const [params, setParams] = useSearchParams()
@@ -81,6 +140,8 @@ export function PeoplePage() {
           </Button>
         }
       />
+
+      <WelcomeEmails />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -166,6 +227,11 @@ export function PeoplePage() {
                             {p.id === me.id && <span className="ml-1 font-normal text-muted-foreground">(you)</span>}
                           </span>
                           <span className="block text-xs text-muted-foreground">{p.email}</span>
+                          {p.welcomePending && p.isActive && (
+                            <span className="mt-1 block">
+                              <NotEmailed />
+                            </span>
+                          )}
                         </span>
                       </button>
                     </td>
@@ -189,6 +255,7 @@ export function PeoplePage() {
                     <span className="font-medium">{p.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{p.account}</span>
                     <RoleBadges roles={p.roles} />
+                    {p.welcomePending && p.isActive && <NotEmailed />}
                   </span>
                 </button>
               </Card>
@@ -231,7 +298,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
       queryClient.invalidateQueries({ queryKey: ['people'] })
       if (isMe) queryClient.invalidateQueries({ queryKey: ['me'] })
       toast.success(
-        !person ? `${saved.name} added. They can open JBS Contracts now.` : person.isActive && !isActive ? `${saved.name}'s access is switched off.` : !person.isActive && isActive ? `${saved.name}'s access is back on.` : `${saved.name} saved.`,
+        !person ? (saved.welcomePending ? `${saved.name} added. They haven't been emailed yet.` : `${saved.name} added. They can open JBS Contracts now.`) : person.isActive && !isActive ? `${saved.name}'s access is switched off.` : !person.isActive && isActive ? `${saved.name}'s access is back on.` : `${saved.name} saved.`,
       )
       onClose()
     },
@@ -241,6 +308,17 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
         setProblem(Object.keys(error.fields).length ? null : error.message)
       } else setProblem("Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin.")
     },
+  })
+
+  const welcome = useMutation({
+    mutationFn: () => api.post<{ sent: number }>('/api/people/welcome-emails', { personId: person!.id }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['people'] })
+      void queryClient.invalidateQueries({ queryKey: ['welcome-emails'] })
+      toast.success(`Welcome email sent to ${person!.name}.`)
+      onClose()
+    },
+    onError: (e) => setProblem(e instanceof ApiError ? e.message : "That didn't work. Try again."),
   })
 
   const setRole = (key: keyof Roles, value: boolean) =>
@@ -286,6 +364,16 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
       >
         {problem && <Alert tone="danger" title={problem} />}
         {!active && <Alert tone="warning" title="This person's access is switched off.">They can't open JBS Contracts until you switch it back on.</Alert>}
+        {active && person?.welcomePending && (
+          <Alert tone="info" title="They haven't had their welcome email yet.">
+            <span className="flex flex-col items-start gap-2">
+              It was held back while welcome emails were switched off.
+              <Button icon={<Send aria-hidden className="size-4" />} loading={welcome.isPending} onClick={() => welcome.mutate()}>
+                Send it now
+              </Button>
+            </span>
+          </Alert>
+        )}
         <Field label="Windows logon" required error={errors.account} help={defaultDomain ? `Just their username, for example jsmith. ${defaultDomain}\\ is added for you.` : 'For example DOMAIN\\jsmith.'}>
           {(p) => (
             <div className="flex items-stretch">

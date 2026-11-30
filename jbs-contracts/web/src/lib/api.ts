@@ -83,6 +83,8 @@ export type Person = {
   isActive: boolean
   lastSignInUtc: string | null
   rowVersion: string
+  /** Added while welcome emails were switched off; not emailed yet (D-142). */
+  welcomePending?: boolean
 }
 
 export type Me = {

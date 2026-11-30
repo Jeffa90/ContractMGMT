@@ -65,6 +65,11 @@ const topics = {
           <strong>Import from Excel</strong>. You'll see what will be added, changed or not imported (and why) before anything changes. Nothing is deleted, and blank
           cells leave what's there.
         </p>
+        <p>
+          <strong>Welcome emails</strong>: everyone you add gets a You've been given access email with the link. While you load people and old
+          contracts, untick <strong>Email people when they're added</strong>: people you add then show <strong>Not emailed yet</strong>. When you're
+          ready, click <strong>Send all now</strong> (or open one person and click <strong>Send it now</strong>), and tick the box again.
+        </p>
       </>
     ),
   },

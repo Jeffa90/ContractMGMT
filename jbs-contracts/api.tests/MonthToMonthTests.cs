@@ -58,44 +58,63 @@ public sealed class MonthToMonthTests(AppFixture app)
         await using var db = await app.OpenAsync();
         await db.ExecuteAsync("UPDATE contracts.Contract SET Stage = N'Effective' WHERE Id IN @ids", new { ids = new[] { fixedTerm, renews, evergreen } });
 
-        // Offered only for a fixed-term contract; the server refuses it for the others.
-        Assert.Contains("monthToMonth", Actions(await DetailAsync(owner, fixedTerm)));
-        Assert.DoesNotContain("monthToMonth", Actions(await DetailAsync(owner, renews)));
-        Assert.DoesNotContain("monthToMonth", Actions(await DetailAsync(owner, evergreen)));
-        Assert.Equal(HttpStatusCode.BadRequest, (await DecideAsync(owner, renews, "MonthToMonth")).Item1);
-        Assert.Equal(HttpStatusCode.BadRequest, (await DecideAsync(owner, evergreen, "MonthToMonth")).Item1);
+        // D-141: off to begin with: not offered, and refused.
+        using var admin = app.ClientFor(AppFixture.AdminAccount);
+        Assert.False((await OkAsync(admin.GetAsync("/api/layout", Ct))).GetProperty("monthToMonth").GetBoolean());
+        Assert.DoesNotContain("monthToMonth", Actions(await DetailAsync(owner, fixedTerm)));
+        var (offStatus, offBody) = await DecideAsync(owner, fixedTerm, "MonthToMonth");
+        Assert.Equal(HttpStatusCode.BadRequest, offStatus);
+        Assert.Contains("isn't switched on", offBody.GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(owner.PutAsJsonAsync("/api/settings/month-to-month", new { on = true }, Ct))).Status);
+        await OkAsync(admin.PutAsJsonAsync("/api/settings/month-to-month", new { on = true }, Ct));
+        try
+        {
+            Assert.True((await OkAsync(admin.GetAsync("/api/layout", Ct))).GetProperty("monthToMonth").GetBoolean());
+            Assert.Contains("switched on Go month to month", await db.ExecuteScalarAsync<string>("SELECT TOP (1) Summary FROM contracts.AuditEvent WHERE Action = N'settings.month-to-month' ORDER BY Id DESC"));
 
-        var urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
-        Assert.Contains(fixedTerm, urgent);
-        var (decided, decidedBody) = await DecideAsync(owner, fixedTerm, "MonthToMonth");
-        Assert.True(decided == HttpStatusCode.OK, $"{(int)decided}: {decidedBody}");
-        var renewal = (await DetailAsync(owner, fixedTerm)).GetProperty("renewal");
-        Assert.Equal(("MonthToMonth", "Month to month"), (renewal.GetProperty("decision").GetString(), renewal.GetProperty("decisionName").GetString()));
-        Assert.Contains("month to month", await db.ExecuteScalarAsync<string>(
-            "SELECT TOP (1) Summary FROM contracts.AuditEvent WHERE ContractId = @fixedTerm AND Action = N'contract.renewal-decision' ORDER BY Id DESC", new { fixedTerm }));
-        urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
-        Assert.DoesNotContain(fixedTerm, urgent);
+            // Offered only for a fixed-term contract; the server refuses it for the others.
+            Assert.Contains("monthToMonth", Actions(await DetailAsync(owner, fixedTerm)));
+            Assert.DoesNotContain("monthToMonth", Actions(await DetailAsync(owner, renews)));
+            Assert.DoesNotContain("monthToMonth", Actions(await DetailAsync(owner, evergreen)));
+            Assert.Equal(HttpStatusCode.BadRequest, (await DecideAsync(owner, renews, "MonthToMonth")).Item1);
+            Assert.Equal(HttpStatusCode.BadRequest, (await DecideAsync(owner, evergreen, "MonthToMonth")).Item1);
 
-        // The morning job sends it no notice or end-date reminders, and doesn't end it once its end date has passed.
-        await app.Factory.Services.GetRequiredService<ReminderJob>().RunAsync(Today, Ct);
-        Assert.Equal(0, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM contracts.Reminder WHERE ContractId = @fixedTerm AND Kind IN (N'Notice', N'Escalation', N'End')", new { fixedTerm }));
-        await db.ExecuteAsync("UPDATE contracts.Contract SET EndDate = @end WHERE Id = @fixedTerm", new { end = Today.AddDays(-15).ToDateTime(TimeOnly.MinValue), fixedTerm });
-        await app.Factory.Services.GetRequiredService<ReminderJob>().RunAsync(Today, Ct);
-        Assert.Equal("Effective", (await DetailAsync(owner, fixedTerm)).GetProperty("contract").GetProperty("stage").GetString());
+            var urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
+            Assert.Contains(fixedTerm, urgent);
+            var (decided, decidedBody) = await DecideAsync(owner, fixedTerm, "MonthToMonth");
+            Assert.True(decided == HttpStatusCode.OK, $"{(int)decided}: {decidedBody}");
+            var renewal = (await DetailAsync(owner, fixedTerm)).GetProperty("renewal");
+            Assert.Equal(("MonthToMonth", "Month to month"), (renewal.GetProperty("decision").GetString(), renewal.GetProperty("decisionName").GetString()));
+            Assert.Contains("month to month", await db.ExecuteScalarAsync<string>(
+                "SELECT TOP (1) Summary FROM contracts.AuditEvent WHERE ContractId = @fixedTerm AND Action = N'contract.renewal-decision' ORDER BY Id DESC", new { fixedTerm }));
+            urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
+            Assert.DoesNotContain(fixedTerm, urgent);
 
-        // Past its end date: not overdue on Renewals or Home.
-        var renewals = (await OkAsync(owner.GetAsync("/api/renewals?days=180&mine=true", Ct))).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32()).ToList();
-        Assert.DoesNotContain(fixedTerm, renewals);
-        urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
-        Assert.DoesNotContain(fixedTerm, urgent);
+            // The morning job sends it no notice or end-date reminders, and doesn't end it once its end date has passed.
+            await app.Factory.Services.GetRequiredService<ReminderJob>().RunAsync(Today, Ct);
+            Assert.Equal(0, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM contracts.Reminder WHERE ContractId = @fixedTerm AND Kind IN (N'Notice', N'Escalation', N'End')", new { fixedTerm }));
+            await db.ExecuteAsync("UPDATE contracts.Contract SET EndDate = @end WHERE Id = @fixedTerm", new { end = Today.AddDays(-15).ToDateTime(TimeOnly.MinValue), fixedTerm });
+            await app.Factory.Services.GetRequiredService<ReminderJob>().RunAsync(Today, Ct);
+            Assert.Equal("Effective", (await DetailAsync(owner, fixedTerm)).GetProperty("contract").GetProperty("stage").GetString());
 
-        // Letting it end now asks for the date it really ends (its end date has gone); End early may be after the original end date.
-        var (status, body) = await DecideAsync(owner, fixedTerm, "LetItEnd");
-        Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.True(body.GetProperty("fields").TryGetProperty("date", out _));
-        var rv = (await DetailAsync(owner, fixedTerm)).GetProperty("contract").GetProperty("rowVersion").GetString();
-        await OkAsync(owner.PostAsJsonAsync($"/api/contracts/{fixedTerm}/end", new { rowVersion = rv, note = "Supplier given a month's notice.", date = D(30) }, Ct));
-        Assert.Equal(D(30), (await DetailAsync(owner, fixedTerm)).GetProperty("renewal").GetProperty("plannedEndDate").GetString());
+            // Past its end date: not overdue on Renewals or Home.
+            var renewals = (await OkAsync(owner.GetAsync("/api/renewals?days=180&mine=true", Ct))).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32()).ToList();
+            Assert.DoesNotContain(fixedTerm, renewals);
+            urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();
+            Assert.DoesNotContain(fixedTerm, urgent);
+
+            // Letting it end now asks for the date it really ends (its end date has gone); End early may be after the original end date.
+            var (status, body) = await DecideAsync(owner, fixedTerm, "LetItEnd");
+            Assert.Equal(HttpStatusCode.BadRequest, status);
+            Assert.True(body.GetProperty("fields").TryGetProperty("date", out _));
+            var rv = (await DetailAsync(owner, fixedTerm)).GetProperty("contract").GetProperty("rowVersion").GetString();
+            await OkAsync(owner.PostAsJsonAsync($"/api/contracts/{fixedTerm}/end", new { rowVersion = rv, note = "Supplier given a month's notice.", date = D(30) }, Ct));
+            Assert.Equal(D(30), (await DetailAsync(owner, fixedTerm)).GetProperty("renewal").GetProperty("plannedEndDate").GetString());
+        }
+        finally
+        {
+            await OkAsync(admin.PutAsJsonAsync("/api/settings/month-to-month", new { on = false }, Ct));
+        }
     }
 
     [Fact]

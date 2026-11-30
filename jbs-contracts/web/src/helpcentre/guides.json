@@ -275,7 +275,7 @@
       "steps": [
         "Go to **Renewals**. Overdue notice deadlines are at the top.",
         "Click **Record decision** on a contract.",
-        "Choose **Renew**, **Let it end**, **Renegotiate** or **Go month to month** (for a fixed-term contract), and add a short note.",
+        "Choose **Renew**, **Let it end** or **Renegotiate** (or **Go month to month**, if an admin has switched it on), and add a short note.",
         "Click **Save decision** (for Renew, **Renew and start the draft**). The reminder emails for it stop. Renew starts a new draft linked to this contract."
       ]
     },

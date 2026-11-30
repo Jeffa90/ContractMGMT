@@ -34,10 +34,10 @@ public static class LegalEndpoints
     };
 
     /// <summary>The actions this person can take on the contract now, by name (the page shows a button for each; the server checks again).</summary>
-    public static List<string> Actions(Person me, ContractRow c, bool hasAnyTimeFields = false, bool sapShown = true)
+    public static List<string> Actions(Person me, ContractRow c, bool hasAnyTimeFields = false, bool sapShown = true, bool monthToMonthOn = false)
     {
         var actions = new List<string>();
-        if (c.IsLocked) return [.. RenewalEndpoints.Actions(me, c), .. LockedChangeEndpoints.Actions(me, c, hasAnyTimeFields, sapShown)]; // locked: only their own actions
+        if (c.IsLocked) return [.. RenewalEndpoints.Actions(me, c, monthToMonthOn), .. LockedChangeEndpoints.Actions(me, c, hasAnyTimeFields, sapShown)]; // locked: only their own actions
         if (c.Stage == "Draft" && me.IsContractOwner) actions.Add(c.NeedsLegalReview ? "sendToLegal" : "readyForSigning");
         if (c.Stage == "LegalReview")
         {
@@ -55,7 +55,7 @@ public static class LegalEndpoints
         if (c.Stage == "Signing" && me.IsContractOwner)
             actions.AddRange(["sendForApproval", c.LegalClearedUtc is not null ? "sendBackToLegal" : "backToDraft"]);
         if (c.Stage == "Approval" && me.IsApprover && !ApprovalEndpoints.IsInvolved(me, c)) actions.AddRange(["approve", "sendBack"]);
-        actions.AddRange(RenewalEndpoints.Actions(me, c));
+        actions.AddRange(RenewalEndpoints.Actions(me, c, monthToMonthOn));
         actions.AddRange(LockedChangeEndpoints.Actions(me, c, hasAnyTimeFields, sapShown));
         return actions;
     }

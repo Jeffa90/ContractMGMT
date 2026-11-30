@@ -265,12 +265,12 @@ test('A contract continuing until replaced is its own calm group on Renewals, no
   await expect(page.getByText(/continues under the same terms until a new agreement replaces it/)).toBeVisible()
 })
 
-test('Go month to month: a fixed-term contract carries on after its end date, chosen as a renewal decision', async ({ page, api }, info) => {
-  // A fixed-term demo contract with no decision yet, a different one for each screen size (they run at the same time), from the end
-  // of the list so the ZIP test's locked contracts aren't touched.
+test('Go month to month (switched on by an admin): a fixed-term contract carries on after its end date, chosen as a renewal decision', async ({ page, api }, info) => {
+  // A fixed-term demo contract with no decision yet, a different one for each screen size (they run at the same time).
   const list = (await (await api.get('/api/contracts?view=all')).json()) as { id: number; title: string; stage: string; isConfidential: boolean }[]
   const candidates: { id: number; title: string }[] = []
-  for (const k of list.filter((x) => x.stage === 'Effective' && !x.isConfidential && x.title !== 'Waste removal').reverse()) {
+  // Highest numbers first (the ZIP test takes the lowest), whatever order the list is in.
+  for (const k of list.filter((x) => x.stage === 'Effective' && !x.isConfidential && x.title !== 'Waste removal').sort((x, y) => y.id - x.id)) {
     const d = await (await api.get(`/api/contracts/${k.id}`)).json()
     if (d.actions.includes('monthToMonth') && d.renewal.decision === null) candidates.push(k)
     if (candidates.length === 4) break
@@ -393,14 +393,21 @@ function zipOf(files: Record<string, string>): Buffer {
 }
 
 test('Files from many ZIPs at once: one per contract, matched by the ZIP name, added one after another', async ({ page, api }, info) => {
-  const list = (await (await api.get('/api/contracts?view=all')).json()) as { reference: string; stage: string }[]
+  const list = (await (await api.get('/api/contracts?view=all')).json()) as { id: number; reference: string; stage: string }[]
   // Drafts take files; a locked contract raised here (not imported) is refused: it takes files through a Variation or an unlock.
-  // Each project its own drafts (they run at the same time), and its own locked contract.
+  // Each project its own drafts (they run at the same time), and its own locked contract: by number, not by the list's order (other
+  // tests change contracts, which reorders the list), and one that really doesn't take files (not imported, not unlocked).
   const stamp = `${info.project.name}-${Date.now()}`
   const draft = async (n: number) => (await (await api.post('/api/contracts', { data: { title: `ZIP files ${stamp} ${n}` } })).json()) as { reference: string; stage: string }
   const [a, b] = [await draft(1), await draft(2)]
   const at = Math.max(['phone-light', 'phone-dark', 'desktop-light', 'desktop-dark'].indexOf(info.project.name), 0)
-  const locked = list.filter((k) => k.stage === 'Effective')[at]
+  const refusing: { id: number; reference: string; stage: string }[] = []
+  for (const k of list.filter((x) => x.stage === 'Effective').sort((x, y) => x.id - y.id)) {
+    const d = await (await api.get(`/api/contracts/${k.id}`)).json()
+    if (!d.canUpload) refusing.push(k)
+    if (refusing.length > at) break
+  }
+  const locked = refusing[at]
   expect(a.reference && b.reference && locked).toBeTruthy()
   const zips = [a, b, locked].map((k) => ({
     name: `${k.reference}_Supply_agreement.zip`,

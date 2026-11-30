@@ -12,5 +12,8 @@ export default async function globalSetup(config: FullConfig) {
   // The tests type their own titles; titles made from the details (D-132, on in a new database) are checked on their own.
   const titles = await api.put('/api/settings/title-from-details', { data: { fromDetails: false } })
   if (!titles.ok()) throw new Error(`Couldn't set the title setting: ${titles.status()} ${await titles.text()}`)
+  // Go month to month (D-141, off in a new database) is switched on for its own test.
+  const monthly = await api.put('/api/settings/month-to-month', { data: { on: true } })
+  if (!monthly.ok()) throw new Error(`Couldn't switch on Go month to month: ${monthly.status()} ${await monthly.text()}`)
   await api.dispose()
 }

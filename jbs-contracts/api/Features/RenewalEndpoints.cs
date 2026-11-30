@@ -7,6 +7,8 @@ using static JbsContracts.Api.Features.LegalEndpoints;
 
 namespace JbsContracts.Api.Features;
 
+public sealed record SaveMonthToMonthSetting(bool On);
+
 public sealed record RenewalAction(string? RowVersion, string? Decision = null, string? Note = null, DateOnly? Date = null);
 
 /// <summary>
@@ -26,17 +28,21 @@ public static class RenewalEndpoints
     /// </summary>
     public static bool CanGoMonthToMonth(ContractRow c) => !c.IsEvergreen && !c.AutoRenews && c.EndDate is not null;
 
+    /// <summary>D-141: whether an admin has switched the Go month to month decision on (off to begin with).</summary>
+    public static async Task<bool> MonthToMonthOnAsync(SqlConnection c, SqlTransaction? tx = null) =>
+        await c.ExecuteScalarAsync<string?>("SELECT Value FROM contracts.AppSetting WHERE Name = N'MonthToMonth'", transaction: tx) == "On";
+
     private static string Day(DateTime d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
     private static string Day(DateOnly d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
     private static DateOnly? D(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
 
-    public static List<string> Actions(Person me, ContractRow c)
+    public static List<string> Actions(Person me, ContractRow c, bool monthToMonthOn = false)
     {
         var actions = new List<string>();
         if (c.Stage == "Effective" && me.IsContractOwner)
         {
             actions.Add("recordDecision");
-            if (CanGoMonthToMonth(c)) actions.Add("monthToMonth");
+            if (monthToMonthOn && CanGoMonthToMonth(c)) actions.Add("monthToMonth");
             if (c.PlannedEndDate is null) actions.Add("endEarly");
             actions.Add("reviewDone");
         }
@@ -62,6 +68,29 @@ public static class RenewalEndpoints
     {
         var group = app.MapGroup("/api/contracts/{id:int}");
 
+        // Admin, Contract fields: offer Go month to month as a renewal decision, or not (D-141). Audited.
+        app.MapPut("/api/settings/month-to-month", async (SaveMonthToMonthSetting body, CurrentUser current, Db db, AuditLog audit) =>
+        {
+            var (me, refusal) = await ListsEndpoints.RequireAdminAsync(current, db);
+            if (refusal is not null) return refusal;
+            await using var c = await db.OpenAsync();
+            await using var tx = await Db.BeginWriteAsync(c);
+            var before = await MonthToMonthOnAsync(c, tx);
+            if (before == body.On) return Results.Ok(new { on = before });
+            await c.ExecuteAsync("""
+                MERGE contracts.AppSetting AS t USING (SELECT N'MonthToMonth' AS Name) AS s ON t.Name = s.Name
+                WHEN MATCHED THEN UPDATE SET Value = @value, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                WHEN NOT MATCHED THEN INSERT (Name, Value, UpdatedById) VALUES (N'MonthToMonth', @value, @me);
+                """, new { value = body.On ? "On" : "Off", me = me!.Id }, tx);
+            await audit.WriteAsync(c, tx, me.AsActor(), "settings.month-to-month", "AppSetting", null,
+                body.On
+                    ? $"{me.Name} switched on Go month to month as a renewal decision for fixed-term contracts."
+                    : $"{me.Name} switched off Go month to month as a renewal decision (decisions already recorded stay).",
+                new { before, after = body.On });
+            await tx.CommitAsync();
+            return Results.Ok(new { on = body.On });
+        });
+
         // Owner: Renew, Let it end or Renegotiate. Stops the notice, escalation and end-date reminders. Renew also starts the renewal draft.
         group.MapPost("/renewal-decision", (int id, RenewalAction body, CurrentUser current, Db db, AuditLog audit, TimeProvider clock) =>
             ActAsync(id, body.RowVersion, current, db, async x =>
@@ -70,6 +99,8 @@ public static class RenewalEndpoints
                 if (EffectiveOwner(x) is { } refusal) return refusal;
                 if (body.Decision is not { } decision || !DecisionNames.ContainsKey(decision))
                     return ApiResults.Invalid("Choose a decision.", new() { ["decision"] = "Choose Renew, Let it end or Renegotiate." });
+                if (decision == "MonthToMonth" && c.RenewalDecision != "MonthToMonth" && !await MonthToMonthOnAsync(x.C, x.Tx))
+                    return ApiResults.Invalid("Going month to month isn't switched on.", new() { ["decision"] = "Going month to month isn't switched on. An admin can switch it on under Contract fields." });
                 if (decision == "MonthToMonth" && !CanGoMonthToMonth(c))
                     return ApiResults.Invalid("Only a contract with a fixed end date can go month to month.", new() { ["decision"] = "Only a contract with a fixed end date (not evergreen, not renewing automatically) can go month to month." });
                 var note = Clean(body.Note);

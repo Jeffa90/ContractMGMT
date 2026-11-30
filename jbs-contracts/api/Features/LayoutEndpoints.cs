@@ -41,6 +41,7 @@ public static partial class LayoutEndpoints
         {
             versionId,
             titleFromDetails = await ContractTitles.FromDetailsAsync(c, tx), // D-132
+            monthToMonth = await RenewalEndpoints.MonthToMonthOnAsync(c, tx), // D-141
             sections = sections.Select(s => new { s.Key, s.Title, s.IsHidden }),
             fields = fields.Select(f => new
             {

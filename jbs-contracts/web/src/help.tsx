@@ -194,7 +194,7 @@ const topics = {
         <p>
           <strong>Record decision</strong>: <strong>Renew</strong> starts a new draft linked to this contract (it ends when the renewal becomes Effective);{' '}
           <strong>Let it end</strong> ends it on its end date (for an evergreen contract, on the date you choose); <strong>Renegotiate</strong> means you're
-          changing terms through a Variation; <strong>Go month to month</strong> (for a contract with a fixed end date) lets it carry on month to month under
+          changing terms through a Variation; <strong>Go month to month</strong> (for a contract with a fixed end date, when an admin has switched it on) lets it carry on month to month under
           the same terms after its end date, until you change the decision to Renew or Let it end. Recording a decision stops the notice and end-date
           reminders.
         </p>
@@ -452,6 +452,10 @@ const topics = {
           <strong>Contract titles</strong>: with <strong>Make the title from the details</strong> ticked, every title reads Supplier_Agreement type_What it covers
           and people can't type their own. Untick it to let them; the form still suggests one. It saves straight away (not with Save changes) and shows in
           Activity. Imported titles never change.
+        </p>
+        <p>
+          <strong>Renewal decisions</strong>: with <strong>Offer Go month to month</strong> ticked, owners can record Go month to month on a contract with a
+          fixed end date. It's off to begin with and saves straight away. Switching it off leaves decisions already recorded as they are.
         </p>
       </>
     ),

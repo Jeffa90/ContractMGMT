@@ -68,6 +68,31 @@ function TitleSetting({ on }: { on: boolean }) {
   )
 }
 
+function MonthToMonthSetting({ on }: { on: boolean }) {
+  const queryClient = useQueryClient()
+  const save = useMutation({
+    mutationFn: (value: boolean) => api.put('/api/settings/month-to-month', { on: value }),
+    onSuccess: (_, value) => {
+      void queryClient.invalidateQueries({ queryKey: ['layout'] })
+      void queryClient.invalidateQueries({ queryKey: ['contract'] })
+      toast.success(value ? 'Owners can choose Go month to month now.' : 'Go month to month is switched off.')
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'That didn\'t save. Try again.'),
+  })
+  return (
+    <Card className="p-4">
+      <h2 className="font-display text-lg font-semibold">Renewal decisions</h2>
+      <Checkbox
+        label="Offer Go month to month"
+        description="Owners can choose Go month to month as the renewal decision on a contract with a fixed end date: after its end date it carries on month to month under the same terms, until they renew it or let it end. Saved straight away. Switching it off leaves decisions already recorded as they are."
+        checked={on}
+        disabled={save.isPending}
+        onChange={(v) => save.mutate(v)}
+      />
+    </Card>
+  )
+}
+
 function Designer({ saved }: { saved: Layout }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<Draft>(() => structuredClone(saved))
@@ -80,9 +105,9 @@ function Designer({ saved }: { saved: Layout }) {
   const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<Supplier[]>('/api/suppliers') })
   const people = useQuery({ queryKey: ['people-picker'], queryFn: () => api.get<{ id: number; name: string }[]>('/api/people/picker') })
 
-  // The title setting saves on its own (D-132), so it isn't part of the layout's unsaved changes.
+  // The title and month-to-month settings save on their own (D-132, D-141), so they aren't part of the layout's unsaved changes.
   const unsaved = useMemo(
-    () => JSON.stringify({ ...draft, titleFromDetails: undefined }) !== JSON.stringify({ ...saved, titleFromDetails: undefined }),
+    () => JSON.stringify({ ...draft, titleFromDetails: undefined, monthToMonth: undefined }) !== JSON.stringify({ ...saved, titleFromDetails: undefined, monthToMonth: undefined }),
     [draft, saved],
   )
   useEffect(() => {
@@ -178,6 +203,7 @@ function Designer({ saved }: { saved: Layout }) {
         </Alert>
       )}
       <TitleSetting on={saved.titleFromDetails === true} />
+      <MonthToMonthSetting on={saved.monthToMonth === true} />
       <div className="lg:hidden">
         <Segmented label="Show" value={view} onChange={setView} options={[{ value: 'edit', label: 'Arrange' }, { value: 'preview', label: 'Preview' }]} />
       </div>

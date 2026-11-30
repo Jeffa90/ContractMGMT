@@ -49,6 +49,7 @@ export type Layout = {
   fields: LayoutField[]
   /** D-132: titles are made from the details and people can't type their own (an admin setting, saved on its own). */
   titleFromDetails?: boolean
+  monthToMonth?: boolean
 }
 
 export const addedKinds: { kind: FieldKind; label: string; description: string }[] = [

@@ -121,7 +121,11 @@ export function Combobox({
           role="listbox"
           className="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-[var(--radius-card)] border border-border bg-card p-1 shadow-lg"
         >
-          {shown.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">Nothing matches "{text}". Try fewer letters.</li>}
+          {shown.length === 0 && (
+            <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">
+              <span role="status">Nothing matches "{text}". Try fewer letters.</span>
+            </li>
+          )}
           {shown.map((o, i) => (
             <li
               key={o.value}
@@ -145,7 +149,9 @@ export function Combobox({
             </li>
           ))}
           {matches.length > shown.length && (
-            <li className="px-3 py-2 text-xs text-muted-foreground">{matches.length - shown.length} more. Keep typing to narrow it down.</li>
+            <li role="presentation" className="px-3 py-2 text-xs text-muted-foreground">
+              {matches.length - shown.length} more. Keep typing to narrow it down.
+            </li>
           )}
         </ul>
       )}

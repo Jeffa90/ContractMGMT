@@ -31,7 +31,7 @@ const windows = ['30', '60', '90', '180'] as const
 function keyText(i: Item) {
   if (i.keyKind === 'Continuing') return `Original term ended ${formatDate(i.keyDate)}; continuing under the same terms until replaced`
   const when = i.days < 0 ? `${-i.days === 1 ? '1 day' : `${-i.days} days`} ago` : i.days === 0 ? 'today' : `in ${i.days === 1 ? '1 day' : `${i.days} days`}`
-  const what = i.keyKind === 'Notice' ? 'Notice deadline' : 'Ends'
+  const what = i.keyKind === 'Notice' ? 'Notice deadline' : i.days < 0 ? 'Ended' : 'Ends'
   return `${what} ${formatDate(i.keyDate)}, ${when}`
 }
 

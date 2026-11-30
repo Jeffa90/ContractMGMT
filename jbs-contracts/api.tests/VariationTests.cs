@@ -222,4 +222,54 @@ public sealed class VariationTests(AppFixture app)
         Assert.False((await ContractAsync(admin, id)).GetProperty("canEdit").GetBoolean());
         Assert.Null(await AuditLog.VerifyAsync(db));
     }
+    [Fact]
+    public async Task Whoever_sends_for_approval_cant_approve_and_a_Variation_of_the_term_clears_an_old_renewal_decision()
+    {
+        // Security review (30 Nov 2026): the sender can't approve, even with both ticks (A-07); no hand-over while it waits for approval.
+        var (owner, _, _) = await PersonAsync("Sam Sender", Roles(owner: true));
+        var (both, _, _) = await PersonAsync("Bo Both", Roles(owner: true, approver: true));
+        var (approver, _, _) = await PersonAsync("Ada Approves", Roles(approver: true));
+        using var admin = app.ClientFor(AppFixture.AdminAccount);
+        var category = await ReadAsync(await admin.PostAsJsonAsync("/api/categories", new { name = Unique("Cat"), parentId = await app.FamilyAsync() }, Ct));
+        var supplier = await ReadAsync(await owner.PostAsJsonAsync("/api/suppliers", new { name = Unique("Supplier ") }, Ct));
+        var id = (await ReadAsync(await owner.PostAsJsonAsync("/api/contracts", new { title = Unique("Sent by Bo "), supplierId = supplier.GetProperty("id").GetInt32(),
+            categoryId = category.GetProperty("id").GetInt32(), needsLegalReview = false, endDate = D(300), noticePeriodDays = 60 }, Ct))).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await ActAsync(owner, id, "ready-for-signing")).Status);
+        using (var form = new MultipartFormDataContent())
+        {
+            form.Add(new ByteArrayContent("%PDF signed"u8.ToArray()), "file", "signed.pdf");
+            form.Add(new StringContent("SignedCopy"), "kind");
+            Assert.Equal(HttpStatusCode.Created, (await owner.PostAsync($"/api/contracts/{id}/documents", form, Ct)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await ActAsync(both, id, "send-for-approval", new { effectiveDate = D(-10) })).Status);
+        Assert.DoesNotContain("approve", Actions(await ContractAsync(both, id)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await ActAsync(both, id, "approval/approve")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ActAsync(owner, id, "hand-over", new { ownerId = (await ContractAsync(owner, id)).GetProperty("contract").GetProperty("ownerId").GetInt32(), backupOwnerId = (int?)null })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await ActAsync(approver, id, "approval/approve")).Status);
+
+        // A decision for the old term; a Variation extends it; once approved the decision is cleared and the reminders are back (D-74).
+        Assert.Equal(HttpStatusCode.OK, (await ActAsync(owner, id, "renewal-decision", new { decision = "Renegotiate", note = "Rates" })).Status);
+        var (_, startBody) = await ActAsync(owner, id, "variations", new { reason = "Renegotiated: 12 more months." });
+        var vid = startBody.GetProperty("result").GetProperty("variationId").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await VPutAsync(owner, id, vid, new Dictionary<string, object?> { ["endDate"] = D(665) }, needsLegalReview: false)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await VActAsync(both, id, vid, "send-for-approval")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await VActAsync(both, id, vid, "approve")).Status); // the sender again
+        Assert.Equal(HttpStatusCode.OK, (await VActAsync(approver, id, vid, "approve")).Status);
+        var after = await ContractAsync(owner, id);
+        Assert.Equal(D(665), after.GetProperty("contract").GetProperty("endDate").GetString());
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("renewal").GetProperty("decision").ValueKind);
+        Assert.Contains(after.GetProperty("activity").EnumerateArray(), a => a.GetProperty("summary").GetString()!.Contains("Its reminders are back on"));
+    }
+
+    [Fact]
+    public async Task A_contract_continuing_until_replaced_ends_on_its_real_date()
+    {
+        var (owner, _, _) = await PersonAsync("Carl Carries", Roles(owner: true));
+        var (approver, _, _) = await PersonAsync("Ava Approves", Roles(approver: true));
+        var id = await EffectiveAsync(owner, approver, new { endDate = D(-30), continuesUntilReplaced = true });
+        // After its end date: the replacement was signed last week, so it ends then (not on the old end date).
+        Assert.Equal(HttpStatusCode.OK, (await ActAsync(owner, id, "end", new { note = "Replaced by the new agreement.", date = D(-5) })).Status);
+        var c = (await ContractAsync(owner, id)).GetProperty("contract");
+        Assert.Equal(("Ended", D(-5)), (c.GetProperty("stage").GetString(), c.GetProperty("endedOn").GetString()));
+    }
 }

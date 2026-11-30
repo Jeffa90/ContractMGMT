@@ -40,6 +40,7 @@
   --warning-soft: #fffbeb;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
+  --danger-foreground: #ffffff;
   --info: #0369a1;
   --info-soft: #f0f9ff;
   color-scheme: light;
@@ -66,6 +67,7 @@
   --warning-soft: #451a03;
   --danger: #f87171;
   --danger-soft: #450a0a;
+  --danger-foreground: #450a0a; /* on the lighter dark-mode red: 5.8:1 */
   --info: #38bdf8;
   --info-soft: #082f49;
   color-scheme: dark;
@@ -92,6 +94,7 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
 

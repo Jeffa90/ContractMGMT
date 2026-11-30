@@ -29,7 +29,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import { errorText } from "@/lib/actions";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, failedRequest } from "@/lib/api";
 import {
   allDocumentKinds,
   categoryPaths,
@@ -109,7 +109,7 @@ async function postForm<T>(path: string, form: FormData): Promise<T> {
     throw new ApiError(0, {
       code: "offline",
       message:
-        "We couldn't reach JBS Contracts. Check your connection and try again.",
+        "We couldn't reach JBS Contracts. Check you're connected to the JBS network, then try again.",
     });
   }
   const body = await response.json().catch(() => undefined);
@@ -118,7 +118,7 @@ async function postForm<T>(path: string, form: FormData): Promise<T> {
       response.status,
       body?.message
         ? body
-        : { code: "error", message: "That didn't work. Try again." },
+        : failedRequest(response.status),
     );
   return body as T;
 }

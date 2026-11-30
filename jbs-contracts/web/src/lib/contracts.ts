@@ -1,4 +1,4 @@
-import { ApiError } from './api'
+import { ApiError, failedRequest } from './api'
 
 export type ListItem = {
   id: number
@@ -43,8 +43,6 @@ export function suggestedTitle(supplier: string | null | undefined, agreementTyp
     .slice(0, 200)
 }
 
-/** The spend taxonomy's levels (D-115): Family > Category > Subcategory. */
-export const categoryLevels = ['Family', 'Category', 'Subcategory'] as const
 
 export type CategoryPath = { id: number; path: string; depth: 1 | 2 | 3; isActive: boolean }
 
@@ -89,6 +87,7 @@ export type Stage = 'Draft' | 'LegalReview' | 'Signing' | 'Approval' | 'Effectiv
 
 export type ContractListItem = {
   id: number
+  renewalDecision: RenewalDecision | null
   reference: string
   title: string
   supplierName: string | null
@@ -331,11 +330,11 @@ export async function uploadDocument(contractId: number, file: File, kind: strin
       body: form,
     })
   } catch {
-    throw new ApiError(0, { code: 'offline', message: "We couldn't reach JBS Contracts. Check your connection and try again." })
+    throw new ApiError(0, { code: 'offline', message: "We couldn't reach JBS Contracts. Check you're connected to the JBS network, then try again." })
   }
   const body = await response.json().catch(() => undefined)
   if (!response.ok) {
-    throw new ApiError(response.status, body?.message ? body : { code: 'error', message: 'The upload failed. Try again.' })
+    throw new ApiError(response.status, body?.message ? body : failedRequest(response.status))
   }
   return body as { documentId: number; versionId: number; version: number; rowVersion: string }
 }

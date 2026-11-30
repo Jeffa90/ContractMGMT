@@ -247,7 +247,7 @@ export function ContractForm({
       if (error instanceof ApiError) {
         setErrors(error.fields)
         setProblem(error.message)
-      } else setProblem('Something went wrong. Try again.')
+      } else setProblem("Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin.")
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
   })
@@ -797,7 +797,7 @@ export function SupplierDialog({ supplier, onClose, onSaved }: { supplier: Suppl
       if (error instanceof ApiError) {
         setErrors(error.fields)
         setProblem(Object.keys(error.fields).length ? null : error.message)
-      } else setProblem('Something went wrong. Try again.')
+      } else setProblem("Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin.")
     },
   })
   return (

@@ -17,7 +17,7 @@ const roleList: { key: keyof Roles; label: string; description: string }[] = [
   { key: 'legal', label: 'Legal', description: 'Reviews contracts and sends them back and forth with the owner.' },
   { key: 'approver', label: 'Approver', description: 'Approves contracts into the register.' },
   { key: 'procurement', label: 'Procurement', description: 'Looks after suppliers: their documents, details, contacts and business reviews.' },
-  { key: 'reports', label: 'Reports', description: 'Sees Reports (register, pipeline, approvals) for the contracts they may see. Not the audit trail.' },
+  { key: 'reports', label: 'Reports', description: 'Sees Reports (register, pipeline, approvals, by supplier) for the contracts they may see. Not the audit trail.' },
   { key: 'admin', label: 'Admin', description: 'Manages people and settings.' },
   { key: 'auditor', label: 'Auditor', description: 'Reads everything, including history. Changes nothing.' },
 ]
@@ -134,7 +134,7 @@ export function PeoplePage() {
             title={search ? `No one matches "${search}".` : show === 'off' ? 'No one is switched off.' : 'No people yet. People you add will appear here.'}
             action={
               !search && show === 'active' ? (
-                <Button variant="primary" onClick={() => setEditing('new')}>
+                <Button onClick={() => setEditing('new')}>
                   Add person
                 </Button>
               ) : undefined
@@ -239,7 +239,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
       if (error instanceof ApiError) {
         setErrors(error.fields)
         setProblem(Object.keys(error.fields).length ? null : error.message)
-      } else setProblem('Something went wrong. Try again.')
+      } else setProblem("Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin.")
     },
   })
 

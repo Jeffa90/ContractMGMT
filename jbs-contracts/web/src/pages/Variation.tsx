@@ -290,7 +290,7 @@ function ChangesEditor({ data }: { data: VariationDetail }) {
         <Checkbox label="Needs Legal review" description="Untick only if Legal has agreed it doesn't need a review." checked={legal} onChange={setLegal} />
       )}
       <div className="flex gap-2">
-        <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
+        <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate()}>
           Save changes
         </Button>
         <Button

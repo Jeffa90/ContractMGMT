@@ -8,7 +8,7 @@ import { categoryPaths, type Lists, type Supplier } from '@/lib/contracts'
 import type { LayoutField } from '@/lib/layout'
 import { Combobox } from './Combobox'
 import { Select } from './form'
-import { Button, Field } from './ui'
+import { Alert, Button, Field } from './ui'
 
 type Option = { value: string; label: string }
 
@@ -97,6 +97,9 @@ export function ContractFilters({
 
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4">
+      {(lists.isError || suppliers.isError || people.isError) && (
+        <Alert tone="warning" title="We couldn't load the filter choices. Refresh the page to try again." />
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {fields.map((f) => (
           <Field key={f.key} label={f.label}>

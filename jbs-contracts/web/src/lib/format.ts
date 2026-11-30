@@ -95,3 +95,8 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
+
+/** "1 day", "3 days". */
+export function dayCount(n: number): string {
+  return n === 1 ? '1 day' : `${n} days`
+}

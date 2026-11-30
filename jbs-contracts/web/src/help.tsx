@@ -11,7 +11,8 @@ const topics = {
           approval, or with a notice deadline in the next 30 days. Click a tile to see those contracts.
         </p>
         <p>
-          <strong>Urgent</strong> lists your Effective contracts whose notice deadline has passed (while the contract is still running) or is within 7 days.
+          <strong>Urgent</strong> lists your Effective contracts whose notice deadline has passed (while the contract is still running) or is within 7 days,
+          and any whose end date has passed with no decision (unless it continues until replaced).
         </p>
         <p>
           <strong>Suppliers</strong>, further down, lists your actions from business reviews (and, for suppliers you look after, the supplier's own
@@ -22,8 +23,8 @@ const topics = {
           <strong>Choose what I see</strong> hides tiles you don't want and picks which group comes first. It only changes your own Home.
         </p>
         <p>
-          <strong>Search</strong> (or Ctrl+K, Cmd+K on a Mac, from any page) finds a contract by title, reference, supplier or SAP number, or a supplier. Use the
-          arrow keys and Enter, or click.
+          <strong>Search</strong> (or Ctrl+K, Cmd+K on a Mac, from any page) finds a contract by title, reference, old reference, supplier or SAP number, or a supplier (admins
+          also find people). Use the arrow keys and Enter, or click.
         </p>
       </>
     ),
@@ -48,7 +49,9 @@ const topics = {
         <ul>
           <li><strong>Contract owner</strong>: raises contracts and works them through to Effective.</li>
           <li><strong>Legal</strong>: reviews contracts and sends them back and forth with the owner.</li>
-          <li><strong>Approver</strong>: approves contracts into the register. One approver is the <strong>Group Head</strong>; the others are backups.</li>
+          <li><strong>Approver</strong>: approves contracts into the register. One approver is the <strong>Group Head (main approver)</strong>; the others are backups.</li>
+          <li><strong>Procurement</strong>: looks after suppliers: their details, documents, contacts and business reviews.</li>
+          <li><strong>Reports</strong>: sees Reports (Register, Pipeline, Approvals, By supplier) for the contracts they may see. Not the audit trail.</li>
           <li><strong>Admin</strong>: manages people and settings.</li>
           <li><strong>Auditor</strong>: can read everything, including history, but can't change anything.</li>
         </ul>
@@ -72,7 +75,7 @@ const topics = {
         <p>
           <strong>My contracts</strong> shows the contracts you own or are the backup for. <strong>All</strong> shows every contract you can see.
         </p>
-        <p>Type in the search box to find a contract by its title, reference (for example JBSAUS0000412), supplier or SAP number.</p>
+        <p>Type in the search box to find a contract by its title, reference (for example JBSAUS0001012), supplier or SAP number.</p>
         <p>
           <strong>Filters</strong> narrow the list, for example to one site or supplier. Choosing a family or category includes everything in it, and finds contracts where it's one of the other categories too. A long list, like categories, is found by typing. Your admin chooses which fields can
           be used, under Admin, Contract fields.
@@ -102,8 +105,9 @@ const topics = {
       <>
         <p>The top of the page shows where the contract is up to (Draft, Legal review, Signing, Approval, then Effective), who has it and what happens next.</p>
         <p>
-          <strong>While it is a draft</strong>, click <strong>Edit details</strong> to fill in or change anything. Only a title is needed to start; the rest can wait
-          until you send it on, when the required fields are checked.
+          <strong>While it is a draft</strong>, click <strong>Edit details</strong> to fill in or change anything. To save a draft, choose at least the supplier,
+          agreement type or category (the title is made from them; or just type a title, if your admin allows it). The rest can wait until you send it on,
+          when the required fields are checked. Then <strong>Send to Legal</strong>, or <strong>Ready for signing</strong> if Needs Legal review is unticked.
         </p>
         <p>
           <strong>The title</strong> is filled in for you as Supplier_Agreement type_What it covers (the lowest category level you picked), for example
@@ -122,7 +126,7 @@ const topics = {
         <p>
           <strong>Legal review</strong> passes back and forth. <strong>Send to Legal</strong> hands it over; someone in Legal clicks <strong>I'll take it</strong>.
           Legal can <strong>Send to owner</strong> with what's needed (often to negotiate with the supplier), and any contract owner can make the changes and send
-          it back. On Legal's turn the details are frozen, but anyone involved can still add documents. When Legal is happy they click{' '}
+          it back. On Legal's turn the details are frozen, but anyone involved can still add documents. Legal can also <strong>Give to someone in Legal</strong>. When Legal is happy they click{' '}
           <strong>Legal cleared</strong> with a short outcome, and it moves to Signing. Each hand-over emails the people whose turn it is, and is kept in the{' '}
           <strong>Legal conversation</strong>.
         </p>
@@ -140,18 +144,23 @@ const topics = {
         <p>
           <strong>Signing</strong>: sign it in DocuSign, then <strong>Send for approval</strong> with the signed copy and the effective date (it's required and never
           filled in for you). The Group Head confirms it and it becomes Effective and locked. If details must change during Signing, use{' '}
-          <strong>Send back to Legal</strong> (or <strong>Back to draft</strong> if it didn't need Legal).
+          <strong>Send back to Legal</strong> (or <strong>Back to draft</strong> if it didn't need Legal). The <strong>SAP outline agreement number</strong> can
+          be added on Send for approval (optional); from Signing on, contract owners, Procurement and admins can <strong>Add</strong> or{' '}
+          <strong>Change</strong> it next to the number, without a Variation.
         </p>
         <p>
-          <strong>Once it's Effective</strong>, the Renewal card is where you <strong>record a decision</strong> (Renew, Let it end or Renegotiate) before the
-          notice deadline, mark a <strong>review done</strong>, or <strong>end it early</strong> with a reason. Reminder emails stop once there's a decision.
+          <strong>Once it's Effective</strong>, the Renewal card is where you <strong>Record decision</strong> (Renew, Let it end or Renegotiate) before the
+          notice deadline, mark <strong>Review done</strong>, or <strong>End early</strong> with a reason. Reminder emails stop once there's a decision. A contract
+          set to <strong>Continues until replaced</strong> carries on under the same terms after its end date and isn't shown as overdue. Admins can{' '}
+          <strong>Archive</strong> an Ended contract.
         </p>
         <p>
           <strong>Changes</strong> to an Effective (locked) contract: <strong>Start a Variation</strong> to change dates, value and the like;{' '}
-          <strong>Hand over</strong> to change the owner or backup at any time. Admins can change Confidential (with a reason) and, for a mistake a Variation
-          can't fix, use an <strong>emergency unlock</strong> of up to 4 hours.
+          <strong>Hand over</strong> to change the owner or backup; <strong>Edit any-time fields</strong> for added fields your admin lets change at any
+          time. Admins can change Confidential (with a reason) and, for a mistake a Variation can't fix, use an <strong>Emergency unlock</strong> of up to 4
+          hours.
         </p>
-        <p>If a contract isn't going ahead (before it's approved), use <strong>Withdraw this contract</strong> at the bottom and say why. Nothing is deleted.</p>
+        <p>If a contract isn't going ahead (while it's a draft, with Legal, or in Signing), use <strong>Withdraw this contract</strong> at the bottom and say why. Nothing is deleted.</p>
       </>
     ),
   },
@@ -160,7 +169,8 @@ const topics = {
     body: (
       <>
         <p>
-          A Variation is how an Effective contract changes: its dates, notice period, value, business unit, site and most added fields. Nothing changes on the
+          A Variation is how an Effective contract changes: its dates, notice period, renewal settings, value, business units, sites, entities, functions and
+          most added fields. Nothing changes on the
           contract until the Variation is approved; then every change applies at once and is recorded.
         </p>
         <p>
@@ -169,6 +179,7 @@ const topics = {
           document is optional; the approver decides whether it's needed.
         </p>
         <p>An approver who finds a problem sends it back with a reason. Withdrawing a Variation changes nothing. A contract has one open Variation at a time.</p>
+        <p>Legal and admins can <strong>Download for your matter file</strong> from its Legal conversation.</p>
       </>
     ),
   },
@@ -260,7 +271,11 @@ const topics = {
     body: (
       <>
         <p>Every contract is with a supplier. Add a supplier here, or straight from a contract with <strong>Add new supplier</strong>.</p>
-        <p>The ABN is checked for typing mistakes (it doesn't look anything up). The SAP vendor number is optional.</p>
+        <p>Contract owners and admins add suppliers; admins hide them.</p>
+        <p>
+          The <strong>ABN (Australian suppliers)</strong> is checked for typing mistakes (it doesn't look anything up); leave it blank for an overseas supplier
+          and put its own company number in Notes. The SAP vendor number is optional.
+        </p>
         <p>Click a supplier's name to open its page: its details and contacts, its documents (and those from its contracts), business reviews and contracts.</p>
         <p>
           <strong>Excel</strong>: <strong>Export to Excel</strong> downloads the list. To add or change many at once, an admin changes or adds rows in that file
@@ -289,7 +304,7 @@ const topics = {
         <ul>
           <li>
             <strong>Overview</strong>: who looks after the supplier (the relationship owner), its tier (automatically the highest tier among the main categories
-            of its current contracts, set by admins on each family or category under Lists, unless Procurement chooses one), its risk and why, when the next business review is due,
+            of its current contracts, or of contracts with its group, set by admins on each family or category under Lists, unless Procurement chooses one), its risk and why, when the next business review is due,
             its contacts, and its <strong>group</strong>: the suppliers in it (for example a franchise's franchisees), or the group it's part of, whose
             contracts cover it.
           </li>
@@ -333,20 +348,23 @@ const topics = {
             Choose what each becomes: one of your list values (for a category, type a word to find it in your families), or <strong>Leave blank</strong>. For an owner who has left, choose the current contract
             owner who takes their contracts (past employees aren't added as people). Values that are clearly the same are chosen for you: the same name ignoring capitals, spaces and punctuation, or the same code at the start (like a plant code). Translations are remembered after an
             import; <strong>Download translations</strong> keeps them in a file, and <strong>Use translations from a file</strong> brings them back (for
-            example on Production).
+            example on Production); a file's choices replace what's chosen on screen for the values in it.
           </li>
           <li>
-            <strong>Check</strong>: the dry run shows each row: imported as Effective (current, locked, with its original dates), as Ended (expired), already
+            <strong>Check</strong>: the dry run shows each row: imported as Effective (current, locked, with its original dates), as Ended (expired or terminated, including Medius's "Ended (Renewed)" and
+            "Terminated (Renewed)"), already
             imported, left out (archived, while <strong>Leave out archived contracts</strong> is ticked), or can't be imported and why. Nothing changes yet.
             Categories, subcategories, sites and other list values that aren't in JBS Contracts yet are listed together: <strong>Download the lists to
             add</strong>, check the sheet, import it under Lists, Import from Excel, then check again. Owners must be set up as people first.
           </li>
           <li>
             <strong>Import</strong>: the ready rows go in, in one step. Suppliers that aren't in JBS Contracts yet are added. Each contract keeps its old number (for example
-            JBSAUS0000123) as its number here, and new contracts carry on after the highest. Importing the same file again skips the ones already there.
+            JBSAUS0000123) as its number here; new contracts are numbered from JBSAUS0001001, so they never clash. Importing the same file again skips the
+            ones already there. If saving fails, it says which row and why, and nothing is kept.
           </li>
           <li>
-            <strong>Files</strong>: put the files in ZIPs (up to 25 MB each) with the old reference in each file's name or folder, or in the ZIP's own name (Medius exports one ZIP per contract, named with its number). One ZIP can mix signed
+            <strong>Files</strong>: choose or drag in as many ZIPs as you like, or the whole folder of them; each is checked and added on its own (up
+            to 25 MB each). Put the files in ZIPs with the old reference in each file's name or folder, or in the ZIP's own name (Medius exports one ZIP per contract, named with its number). One ZIP can mix signed
             copies, drafts, variations, cover pages and other files: words like <em>signed</em>, <em>executed</em>, <em>draft</em>, <em>variation</em>,{' '}
             <em>amendment</em>, <em>cover page</em> or <em>sign off</em> in a folder or file name say what it is, and the rest get the kind you choose. Check the
             list, change any that are wrong (one at a time, or every file of a kind at once), then add them. A file already on its contract is skipped.
@@ -377,14 +395,15 @@ const topics = {
     body: (
       <>
         <p>
-          These are the choices people pick from: categories, agreement types, business units, sites and currencies on a contract; supplier
+          These are the choices people pick from: categories, agreement types, business units, sites, entities, functions and currencies on a contract; supplier
           document types, tiers and risk levels on a supplier; and the kinds of contract document.
         </p>
         <p>
           <strong>Categories</strong> have three levels: a <strong>family</strong> (for example Packaging), its <strong>categories</strong> (Casings) and their{' '}
           <strong>subcategories</strong> (Collagen casing). Click the arrow beside one to see what's in it, or type in <strong>Find</strong>. To load a whole
           taxonomy at once, use <strong>Import from Excel</strong>: one row per family, category and subcategory, with the <strong>Parent category</strong> column
-          blank for a family, the family's name for a category, and Family &gt; Category for a subcategory.
+          blank for a family, the family's name for a category, and Family &gt; Category for a subcategory. Choose a family's or category's supplier tier with its{' '}
+          <strong>Tier</strong> drop-down; a level without one follows the one above.
         </p>
         <p>
           <strong>Contract document kinds</strong> and <strong>supplier risk levels</strong> have built-in choices the app relies on (for example Signed copy, which
@@ -413,7 +432,7 @@ const topics = {
           </li>
           <li>Use the arrows to move fields and sections, and the pencil to rename them or change their help.</li>
           <li>
-            <strong>Remove</strong> hides a field. Values already entered are kept and you can bring it back. Fields the contract rules need (like Title and End date) can be renamed and
+            <strong>Hide</strong> takes a field off the form. Values already entered are kept and you can bring it back. Fields the contract rules need (like Title and End date) can be renamed and
             moved but not removed.
           </li>
           <li>
@@ -434,8 +453,8 @@ const topics = {
     body: (
       <>
         <p>
-          Reports are for admins, auditors and people with the <strong>Reports</strong> tick on People. With the tick you see the Register, Pipeline and
-          Approvals for the contracts you may see; the Audit trail and Download everything stay with admins and auditors. Each one can be downloaded to Excel.
+          Reports are for admins, auditors and people with the <strong>Reports</strong> tick on People. With the tick you see the Register, Pipeline,
+          Approvals and By supplier for the contracts you may see; the Audit trail and Download everything stay with admins and auditors. Each one can be downloaded to Excel.
           Confidential contracts are included (for those allowed to see them) and marked.
         </p>
         <ul>
@@ -483,7 +502,8 @@ const topics = {
         </p>
         <ul>
           <li>
-            <strong>Overdue</strong>: an Effective contract whose notice deadline (or end date) has passed with no renewal decision recorded.
+            <strong>Overdue</strong>: an Effective contract whose notice deadline (or end date) has passed with no renewal decision recorded (not contracts
+            continuing until replaced).
           </li>
           <li>
             <strong>Coming up</strong>: a notice deadline or end date in the period you choose (30 to 180 days), still with no decision. Once the owner records a
@@ -498,6 +518,9 @@ const topics = {
           </li>
           <li>
             <strong>Waiting on others</strong>: their contracts that are with Legal or waiting for approval. Nothing for them to do, but worth knowing.
+          </li>
+          <li>
+            <strong>Supplier</strong>: their open business review actions, and business reviews due for suppliers they look after.
           </li>
         </ul>
         <p>Click a person to see each contract with its supplier, value, category and end date, and how long it has waited. Click one to open it. Confidential contracts are counted only if you can see them.</p>

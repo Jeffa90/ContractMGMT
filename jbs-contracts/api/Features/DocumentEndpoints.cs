@@ -273,11 +273,14 @@ public static class DocumentEndpoints
             if (refusal is not null) return refusal;
             await using var c = await db.OpenAsync();
             var row = await c.QuerySingleOrDefaultAsync("""
-                SELECT v.FileName, v.ContentType, v.StoredName, k.IsConfidential, k.OwnerId, k.BackupOwnerId
+                SELECT v.FileName, v.ContentType, v.StoredName, d.IsRemoved, k.IsConfidential, k.OwnerId, k.BackupOwnerId
                 FROM contracts.DocumentVersion v JOIN contracts.Document d ON d.Id = v.DocumentId JOIN contracts.Contract k ON k.Id = d.ContractId
                 WHERE v.Id = @versionId
                 """, new { versionId });
-            if (row is null || !ContractAccess.CanSee(me!, (bool)row.IsConfidential, (int)row.OwnerId, (int?)row.BackupOwnerId))
+            // A removed document (for example the wrong file) stays only for the record: admins, auditors and Legal (its conversation
+            // may refer to it) can still open it; others can't, even by its address.
+            if (row is null || !ContractAccess.CanSee(me!, (bool)row.IsConfidential, (int)row.OwnerId, (int?)row.BackupOwnerId)
+                || ((bool)row.IsRemoved && !(me!.IsAdmin || me.IsAuditor || me.IsLegal)))
                 return ApiResults.NotFound("We couldn't find that document, or you don't have access to it.");
             var path = Path.Combine(settings.DocumentsDirectory ?? "", ((string)row.StoredName).Replace('/', Path.DirectorySeparatorChar));
             if (settings.DocumentsDirectory is null || !File.Exists(path))

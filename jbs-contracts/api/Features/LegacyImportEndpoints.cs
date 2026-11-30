@@ -351,6 +351,9 @@ public static class LegacyImportEndpoints
             var supplierName = Text(row, "supplier");
             if (Text(row, "supplierVendorNumber") is { } number && byVendor.TryGetValue(K(number), out var numbered))
             {
+                // Its number and its name point at two different suppliers: refused, as in the suppliers sheet (D-116).
+                if (supplierName is not null && supplierIds.TryGetValue(K(supplierName), out var named) && named != numbered.Id)
+                    problems.Add($"Supplier: SAP vendor number {number} is {numbered.Name}'s, but \"{supplierName.Trim()}\" is another supplier. Check which it is.");
                 supplierId = numbered.Id;
                 if (supplierName is not null && K(supplierName) != K(numbered.Name)) r.Notes.Add($"Supplier found by SAP vendor number {number}: {numbered.Name}.");
                 supplierName = numbered.Name;
@@ -474,7 +477,8 @@ public static class LegacyImportEndpoints
             var said = status is null ? null : StatusSays(status);
             if (said is { } s) ended = s;
             else if (status is not null) { problems.Add($"Status: \"{status}\" isn't clearly a current or ended contract (only those are imported). Change it to, for example, Active or Expired."); ended = false; }
-            else ended = end is { } e && e < today;
+            // Without a status, a contract that carries on past its end date (continues until replaced, or renews automatically) is current.
+            else ended = end is { } e && e < today && !continues && !autoRenews;
 
             // Added fields: a blank cell leaves it empty.
             var fieldValues = new Dictionary<string, JsonElement>();
@@ -1013,8 +1017,10 @@ public static class LegacyImportEndpoints
     {
         var zip = upload.Zip;
         var kindNames = await DocumentEndpoints.KindNamesAsync(c, tx);
-        var contracts = (await c.QueryAsync<(int Id, string Reference, string? LegacyReference, string Title)>(
-            "SELECT Id, Reference, LegacyReference, Title FROM contracts.Contract WHERE Stage <> N'Withdrawn'", transaction: tx)).ToList();
+        var contracts = (await c.QueryAsync<(int Id, string Reference, string? LegacyReference, string Title, bool Locked)>("""
+            SELECT Id, Reference, LegacyReference, Title, CAST(CASE WHEN IsLocked = 1 AND ImportedUtc IS NULL THEN 1 ELSE 0 END AS BIT) AS Locked
+            FROM contracts.Contract WHERE Stage <> N'Withdrawn'
+            """, transaction: tx)).ToList();
         // Every reference a file could carry, longest first so "MED-1001" beats "MED-100".
         var keys = contracts.SelectMany(k => new[] { (Key: k.Reference.ToUpperInvariant(), k.Id) }
                 .Concat(k.LegacyReference is { } l ? [(Key: l.Trim().ToUpperInvariant(), k.Id)] : []))
@@ -1060,6 +1066,8 @@ public static class LegacyImportEndpoints
             f.ContractId = k.Id;
             f.Reference = k.Reference;
             f.Title = k.Title;
+            // Files for old contracts: a locked contract raised in JBS Contracts takes files only through a Variation or an emergency unlock.
+            if (k.Locked) { f.Outcome = "Refused"; f.Reason = $"{k.Reference} is locked and wasn't imported: add files to it through a Variation, or ask an admin for an emergency unlock."; continue; }
             // The same file already on that contract (by its fingerprint) isn't added again, so a ZIP can be imported twice safely.
             using (var s = entry.Open())
             {

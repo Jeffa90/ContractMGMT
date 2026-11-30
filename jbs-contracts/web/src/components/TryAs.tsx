@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { useMe } from '@/lib/me'
 import { Dialog } from './Dialog'
-import { Avatar, Button, TextInput } from './ui'
+import { Alert, Avatar, Button, TextInput } from './ui'
 
 type QaPerson = { id: number; name: string; windowsAccount: string; roles: string; isYou: boolean }
 
@@ -25,11 +25,11 @@ export function TryAsBanner() {
   if (!me.tryingAs) return null
   const name = me.person.name.replace(/ \[tried by .*\]$/, '')
   return (
-    <div role="status" className="sticky top-0 z-40 print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warning px-4 py-2 text-sm font-medium text-white">
+    <div role="status" className="sticky top-0 z-40 print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warning bg-warning-soft px-4 py-2 text-sm font-medium text-warning">
       <span>
         QA: you're trying JBS Contracts as <strong>{name}</strong>. Everything you do is recorded as {me.tryingAs.realName} trying it.
       </span>
-      <button type="button" onClick={() => switchTo(null)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/70 px-3 hover:bg-white/15">
+      <button type="button" onClick={() => switchTo(null)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-warning px-3 hover:bg-card">
         <X aria-hidden className="size-4" /> Stop and go back to {me.tryingAs.realName}
       </button>
     </div>
@@ -48,6 +48,9 @@ export function TryAsDialog({ onClose }: { onClose: () => void }) {
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
           <TextInput type="search" aria-label="Find a person" placeholder="Name or role, for example Legal" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" autoFocus />
         </div>
+        {people.isPending && <p className="text-sm text-muted-foreground">Loading people…</p>}
+        {people.isError && <Alert tone="danger" title={(people.error as Error).message} />}
+        {people.isSuccess && shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody matches "{search}".</p>}
         <ul className="flex max-h-[50vh] flex-col overflow-y-auto">
           {shown.map((p) => (
             <li key={p.id}>

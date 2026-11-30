@@ -30,6 +30,8 @@ public static class VariationEndpoints
 
     public sealed class VariationRow
     {
+        /// <summary>Who sent it for approval: they can't approve it (A-07).</summary>
+        public int? SentForApprovalById { get; set; }
         public int Id { get; set; }
         public int ContractId { get; set; }
         public int Number { get; set; }
@@ -203,7 +205,7 @@ public static class VariationEndpoints
                 if (v is null) errors[$"change.{key}"] = "That value doesn't fit this field.";
                 return v;
             }
-            catch (Exception ex) when (ex is InvalidOperationException or FormatException) { errors[$"change.{key}"] = "That value doesn't fit this field."; return default; }
+            catch (Exception ex) when (ex is InvalidOperationException or FormatException or OverflowException) { errors[$"change.{key}"] = "That value doesn't fit this field."; return default; }
         }
         static DateOnly? D(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
         var end = kept.ContainsKey("endDate") ? Get<DateOnly?>("endDate", DateOf, null) : D(k.EndDate);
@@ -275,7 +277,11 @@ public static class VariationEndpoints
 
     // ---------------------------------------------------------------- Who can do what
 
-    private static bool Involved(Person me, ContractRow c, VariationRow v) => v.CreatedById == me.Id || c.OwnerId == me.Id || c.BackupOwnerId == me.Id;
+    /// <summary>Changes that start a new term, so an earlier renewal decision no longer applies.</summary>
+    private static readonly HashSet<string> TermKeys = ["endDate", "evergreen", "autoRenews", "continuesUntilReplaced", "renewalTermMonths", "noticePeriodDays"];
+
+    private static bool Involved(Person me, ContractRow c, VariationRow v) =>
+        v.CreatedById == me.Id || v.SentForApprovalById == me.Id || c.OwnerId == me.Id || c.BackupOwnerId == me.Id;
 
     private static List<string> ActionsFor(Person me, ContractRow c, VariationRow v)
     {
@@ -407,7 +413,7 @@ public static class VariationEndpoints
                 conversation, documents, approvals,
                 actions = ActionsFor(me!, contract, v),
                 cannotApproveReason = v.Stage == "Approval" && me!.IsApprover && Involved(me, contract, v)
-                    ? "You can't approve this one because you raised the Variation, own the contract or are its backup. Another approver can." : null,
+                    ? "You can't approve this one because you raised the Variation, sent it for approval, own the contract or are its backup. Another approver can." : null,
             });
         });
 
@@ -520,7 +526,7 @@ public static class VariationEndpoints
                 var plan = await PlanAsync(x.C, x.Tx, c, v.Changes);
                 if (plan.Changes.Count == 0) return ApiResults.Invalid("Add at least one change first.", new() { ["changes"] = "Add at least one change first." });
                 if (plan.Errors.Count > 0) return ApiResults.Invalid("Some changes no longer fit. Check them and save again.", plan.Errors);
-                await x.C.ExecuteAsync("UPDATE contracts.Variation SET Stage = N'Approval', StageSinceUtc = SYSUTCDATETIME(), UpdatedUtc = SYSUTCDATETIME() WHERE Id = @vid", new { vid }, x.Tx);
+                await x.C.ExecuteAsync("UPDATE contracts.Variation SET Stage = N'Approval', StageSinceUtc = SYSUTCDATETIME(), SentForApprovalById = @me, UpdatedUtc = SYSUTCDATETIME() WHERE Id = @vid", new { vid, me = x.Me.Id }, x.Tx);
                 await x.Log("variation.sent-for-approval", $"{x.Me.Name} sent {Name(v)} of {c.Reference} for approval: {Describe(plan.Changes)}.", null);
                 var approvers = (await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person WHERE IsActive = 1 AND IsApprover = 1", transaction: x.Tx))
                     .Where(a => !Involved(a, c, v) && a.Id != x.Me.Id).ToList();
@@ -541,12 +547,24 @@ public static class VariationEndpoints
             {
                 var (c, v) = (x.Contract, x.Variation);
                 if (!ActionsFor(x.Me, c, v).Contains("approve"))
-                    return ApiResults.NotAllowed(v.Stage == "Approval" && x.Me.IsApprover ? "You can't approve this one because you raised the Variation, own the contract or are its backup. Another approver can." : "You can't approve this Variation.");
+                    return ApiResults.NotAllowed(v.Stage == "Approval" && x.Me.IsApprover ? "You can't approve this one because you raised the Variation, sent it for approval, own the contract or are its backup. Another approver can." : "You can't approve this Variation.");
                 if (c.Stage != "Effective") return ApiResults.NotAllowed("The contract is no longer Effective, so the Variation can't apply.");
                 var plan = await PlanAsync(x.C, x.Tx, c, v.Changes);
                 if (plan.Errors.Count > 0) return ApiResults.Invalid("Some changes no longer fit, so nothing was applied. Send it back to the owner to fix them.", plan.Errors);
                 var (errors, _) = await ContractEndpoints.UpdateDraftAsync(x.C, x.Tx, x.Audit, x.Me, c, plan.Body, $" (through {Name(v)}, approved)");
                 if (errors is not null) return ApiResults.Invalid("Some changes no longer fit, so nothing was applied.", errors);
+                // New dates or renewal settings start a new term (D-74: reminders follow the new dates). An earlier renewal decision or
+                // planned end was about the old term, so it's cleared and the reminders come back on, as when an auto-renewal rolls on.
+                if ((c.RenewalDecision is not null || c.PlannedEndDate is not null) && plan.Changes.Any(ch => TermKeys.Contains(ch.Key)))
+                {
+                    await x.C.ExecuteAsync("""
+                        UPDATE contracts.Contract SET RenewalDecision = NULL, RenewalDecisionNote = NULL, RenewalDecisionUtc = NULL, RenewalDecisionById = NULL,
+                            PlannedEndDate = NULL, EndedReason = NULL, EndedById = NULL, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                        WHERE Id = @id
+                        """, new { id, me = x.Me.Id }, x.Tx);
+                    var was = c.RenewalDecision is { } d ? $"The renewal decision ({RenewalEndpoints.DecisionNames[d]})" : "The planned end";
+                    await x.Log("contract.renewal-decision-cleared", $"{was} on {c.Reference} was cleared because {Name(v)} changed its term. Its reminders are back on.", null);
+                }
                 var groupHead = x.Me.IsGroupHead ? null : await x.C.QuerySingleOrDefaultAsync<Person>("SELECT * FROM contracts.Person WHERE IsGroupHead = 1 AND IsActive = 1", transaction: x.Tx);
                 var applied = JsonSerializer.Serialize(plan.Changes.Select(ch => new { ch.Key, ch.Label, ch.Old, ch.New }));
                 await x.C.ExecuteAsync("UPDATE contracts.Variation SET Stage = N'Approved', StageSinceUtc = SYSUTCDATETIME(), AppliedChangesJson = @applied, UpdatedUtc = SYSUTCDATETIME() WHERE Id = @vid",

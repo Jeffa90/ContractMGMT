@@ -93,7 +93,7 @@ function SignedIn() {
     )
   }
   if (me.isError) {
-    const error = me.error instanceof ApiError ? me.error : new ApiError(0, { code: 'error', message: 'Something went wrong. Try again.' })
+    const error = me.error instanceof ApiError ? me.error : new ApiError(0, { code: 'error', message: "Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin." })
     if (error.code === 'no-access') return <NoAccessPage error={error} />
     return <SignInProblemPage error={error} onRetry={() => me.refetch()} />
   }

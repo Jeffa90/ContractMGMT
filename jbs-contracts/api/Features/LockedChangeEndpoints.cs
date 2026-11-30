@@ -60,6 +60,8 @@ public static class LockedChangeEndpoints
                 var c = x.Contract;
                 if (!x.Me.IsContractOwner) return ApiResults.NotAllowed("Only contract owners can hand a contract over.");
                 if (c.Stage is "Withdrawn" or "Archived") return ApiResults.NotAllowed($"It's {ContractEndpoints.StageNames[c.Stage]}, so it can't be handed over.");
+                // Not while it waits for approval: the approver can't be the owner or backup, so the owners stay put until it's decided.
+                if (c.Stage == "Approval") return ApiResults.NotAllowed("It's waiting for approval, so it can't be handed over yet. Hand it over once it's approved or sent back.");
                 if (c.OpenVariationStage == "Approval")
                     return ApiResults.NotAllowed("A Variation is waiting for approval, so it can't be handed over yet. Hand it over once the Variation is approved or sent back.");
                 var problems = new Dictionary<string, string>();

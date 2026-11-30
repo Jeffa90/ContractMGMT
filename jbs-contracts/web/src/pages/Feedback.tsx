@@ -49,7 +49,7 @@ export function FeedbackPage() {
             {[
               ['Open', list.data.counts.open],
               ['In progress', list.data.counts.inProgress],
-              ['Closed', list.data.counts.closed],
+              ["Done or won't do", list.data.counts.closed],
               ['Archived', list.data.counts.archived],
               ['Total', list.data.counts.total],
             ].map(([label, n]) => (

@@ -13,8 +13,9 @@ namespace JbsContracts.Api.Features;
 /// </summary>
 public static class ApprovalEndpoints
 {
-    /// <summary>Nobody approves a contract they raised, own or back up.</summary>
-    public static bool IsInvolved(Person me, ContractRow c) => c.CreatedById == me.Id || c.OwnerId == me.Id || c.BackupOwnerId == me.Id;
+    /// <summary>Nobody approves a contract they raised, own, back up or sent for approval (A-07).</summary>
+    public static bool IsInvolved(Person me, ContractRow c) =>
+        c.CreatedById == me.Id || c.OwnerId == me.Id || c.BackupOwnerId == me.Id || c.SentForApprovalById == me.Id;
 
     private sealed class ApprovalRow
     {
@@ -72,7 +73,7 @@ public static class ApprovalEndpoints
                 var p = new DynamicParameters(new { me = x.Me.Id, id, sap });
                 p.Add("effective", body.EffectiveDate!.Value.ToDateTime(TimeOnly.MinValue), System.Data.DbType.Date);
                 await x.C.ExecuteAsync("""
-                    UPDATE contracts.Contract SET Stage = N'Approval', StageSinceUtc = SYSUTCDATETIME(), EffectiveDate = @effective, SapOutlineAgreement = @sap, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                    UPDATE contracts.Contract SET Stage = N'Approval', StageSinceUtc = SYSUTCDATETIME(), EffectiveDate = @effective, SapOutlineAgreement = @sap, SentForApprovalById = @me, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
                     WHERE Id = @id
                     """, p, x.Tx);
                 var date = body.EffectiveDate.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
@@ -263,7 +264,7 @@ public static class ApprovalEndpoints
     private static IResult? ApproverOnly(Ctx x) =>
         !x.Me.IsApprover ? ApiResults.NotAllowed("Only approvers can do that.")
         : x.Contract.Stage != "Approval" ? ApiResults.NotAllowed($"It isn't waiting for approval (it's in {ContractEndpoints.StageNames[x.Contract.Stage]}).")
-        : IsInvolved(x.Me, x.Contract) ? ApiResults.NotAllowed("You can't approve this one because you raised it, own it or are its backup. Another approver can.")
+        : IsInvolved(x.Me, x.Contract) ? ApiResults.NotAllowed("You can't approve this one because you raised it, own it, are its backup or sent it for approval. Another approver can.")
         : null;
 
     private static IResult? OwnerInSigning(Ctx x) =>

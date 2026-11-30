@@ -51,6 +51,7 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import type { Lists, Supplier } from "@/lib/contracts";
 import {
+  dayCount,
   daysUntil,
   formatBytes,
   formatDate,
@@ -499,9 +500,11 @@ function Overview({ data }: { data: SupplierPageData }) {
                 {formatDate(s.nextReviewDue)}
                 {reviewDays !== null &&
                   (reviewDays < 0
-                    ? `, ${-reviewDays} days overdue`
-                    : reviewDays <= 30
-                      ? `, in ${reviewDays} days`
+                    ? `, ${dayCount(-reviewDays)} overdue`
+                    : reviewDays === 0
+                      ? ", today"
+                      : reviewDays <= 30
+                      ? `, in ${dayCount(reviewDays)}`
                       : "")}
               </span>
             ) : (
@@ -884,8 +887,9 @@ function DocumentDialog({
             error={errors.file}
             help="PDF, Word, Excel, Outlook email, text or an image, up to 25 MB."
           >
-            {() => (
+            {(p) => (
               <DropZone
+                {...p}
                 extensions={documentExtensions}
                 what={documentWhat}
                 label="Choose file"

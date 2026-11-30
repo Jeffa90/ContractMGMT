@@ -92,7 +92,9 @@ public static class ExcelEndpoints
         var (rows, ignored, problem) = Excel.Read(buffer, known, k.Required);
         if (problem is not null) return ApiResults.Invalid(problem, new() { ["file"] = problem });
 
-        await using var tx = await Db.BeginWriteAsync(c);
+        // Only the import takes the app-wide write turn; the preview changes nothing (it's rolled back), so others can keep saving
+        // while a big sheet is checked.
+        await using var tx = apply ? await Db.BeginWriteAsync(c) : c.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
         var ctx = new Ctx(c, tx, me!, audit, settings);
         var plan = await k.Plan(ctx, rows);
         var counts = new
@@ -300,6 +302,7 @@ public static class ExcelEndpoints
                 if (!ListNames.TryGetValue(Excel.Normalise(listText), out var list)) { r.Refuse($"List: \"{listText}\" isn't one of Category, Agreement type, Business unit, Site, Entity, Function, Currency, Supplier document type or Supplier tier."); continue; }
                 if (name is null) { r.Refuse("Name: add a name."); continue; }
                 if (name.Length > 100) { r.Refuse("Name: keep it under 100 characters."); continue; }
+                if (list.ListName == "Category" && CategoryTree.HasPathMark(name)) { r.Refuse($"Name: {CategoryTree.PathMarkProblem}"); continue; }
                 var active = row.YesNo("Active", out var ap);
                 if (ap is not null) { r.Refuse(ap); continue; }
                 if (list.ListName == "Currency")
@@ -483,7 +486,8 @@ public static class ExcelEndpoints
                     if (parent is not null)
                     {
                         if (parent.Id == before?.Id) problems.Add("Part of: a supplier can't be in its own group.");
-                        else if (parent.ParentSupplierId is not null) problems.Add($"Part of: {parent.Name} is itself in a group. Groups go one level, so use the group's head supplier.");
+                        else if (parent.ParentSupplierId is not null || inGroupInSheet.Contains(K(parent.Name)) || (parent.VendorNumber is { } pv && inGroupInSheet.Contains(K(pv))))
+                            problems.Add($"Part of: {parent.Name} is itself in a group (or put in one in this sheet). Groups go one level, so use the group's head supplier.");
                         else { parentId = parent.Id; parentName = parent.Name; }
                     }
                     else if (adding.TryGetValue(K(partOf), out var newParent))
@@ -713,6 +717,7 @@ public static class ExcelEndpoints
             var cats = (await x.C.QueryAsync<CategoryRow>("SELECT Id, ParentId, Name, SortOrder, IsActive FROM contracts.Category", transaction: x.Tx)).ToList();
             var items = (await x.C.QueryAsync<ListItemRow>("SELECT * FROM contracts.ListItem", transaction: x.Tx)).ToList();
             var owners = (await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person WHERE IsActive = 1 AND IsContractOwner = 1", transaction: x.Tx)).ToList();
+            var everyone = (await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person", transaction: x.Tx)).ToDictionary(p => p.Id);
             var activePeople = (await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person WHERE IsActive = 1", transaction: x.Tx)).ToList();
             var definitions = await Fields.LoadAsync(x.C, x.Tx);
             var added = Fields.ExcelFields(definitions, ContractHeaders());
@@ -721,10 +726,13 @@ public static class ExcelEndpoints
             var seen = new HashSet<string>();
             var plan = new List<PlannedRow>();
 
-            int? FindOwner(string text, List<string> problems, string header)
+            // An active contract owner, or the contract's current owner or backup even if they've since left (an unchanged export
+            // row then still matches).
+            int? FindOwner(string text, List<string> problems, string header, int? current)
             {
-                var byAccount = WindowsAccount.TryNormalise(text, x.Settings.DefaultDomain, out var acc) ? owners.FirstOrDefault(o => WindowsAccount.Key(o.WindowsAccount) == WindowsAccount.Key(acc)) : null;
-                var byName = owners.Where(o => K(o.Name) == K(text)).ToList();
+                var candidates = current is { } cur && everyone.TryGetValue(cur, out var was) ? owners.Append(was).DistinctBy(o => o.Id).ToList() : owners;
+                var byAccount = WindowsAccount.TryNormalise(text, x.Settings.DefaultDomain, out var acc) ? candidates.FirstOrDefault(o => WindowsAccount.Key(o.WindowsAccount) == WindowsAccount.Key(acc)) : null;
+                var byName = candidates.Where(o => K(o.Name) == K(text)).ToList();
                 var match = byAccount ?? (byName.Count == 1 ? byName[0] : null);
                 if (match is null) problems.Add($"{header}: \"{text}\" isn't an active contract owner (use their Windows logon or full name).");
                 return match?.Id;
@@ -806,8 +814,8 @@ public static class ExcelEndpoints
                 var siteIds = FindItems("Site", Clean(row.Text("Site")), "Site", problems) ?? before?.SiteIds;
                 var entityIds = FindItems("Entity", Clean(row.Text("Entity")), "Entity", problems) ?? before?.EntityIds;
                 var functionIds = FindItems("Function", Clean(row.Text("Function")), "Function", problems) ?? before?.FunctionIds;
-                var ownerId = Clean(row.Text("Owner")) is { } o ? FindOwner(o, problems, "Owner") : before?.OwnerId ?? x.Me.Id;
-                var backupId = Clean(row.Text("Backup owner")) is { } bo ? FindOwner(bo, problems, "Backup owner") : before?.BackupOwnerId;
+                var ownerId = Clean(row.Text("Owner")) is { } o ? FindOwner(o, problems, "Owner", before?.OwnerId) : before?.OwnerId ?? x.Me.Id;
+                var backupId = Clean(row.Text("Backup owner")) is { } bo ? FindOwner(bo, problems, "Backup owner", before?.BackupOwnerId) : before?.BackupOwnerId;
                 string? p;
                 var confidential = row.YesNo("Confidential", out p) ?? before?.IsConfidential ?? false; if (p is not null) problems.Add(p);
                 var value = row.Money("Value", out p) ?? before?.Value; if (p is not null) problems.Add(p);
@@ -853,6 +861,8 @@ public static class ExcelEndpoints
 
                 if (before is null)
                 {
+                    // As on the form: only contract owners add contracts.
+                    if (!x.Me.IsContractOwner) { r.Refuse("Only contract owners can add contracts. Tick Contract owner for yourself on People, or leave this row out."); continue; }
                     r.Action = "add";
                     r.Label = title!;
                     r.Notes.Add("New draft." + (addSupplier is not null ? $" Also adds the supplier {addSupplier}." : ""));
@@ -889,7 +899,9 @@ public static class ExcelEndpoints
                     else
                     {
                         var current = await ContractEndpoints.LoadForUpdateAsync(x.C, x.Tx, b.Id);
-                        var (errs, _) = await ContractEndpoints.UpdateDraftAsync(x.C, x.Tx, x.Audit, x.Me, current!, final, Via);
+                        // During an emergency unlock every change carries the unlock and its reason (D-79), as on the form.
+                        var via = ContractAccess.IsUnlockedFor(x.Me, current!) ? $"{Via} (emergency unlock by {current!.UnlockByName}: {current.UnlockReason})" : Via;
+                        var (errs, _) = await ContractEndpoints.UpdateDraftAsync(x.C, x.Tx, x.Audit, x.Me, current!, final, via);
                         if (errs is not null) throw new InvalidOperationException($"Row {r.Row} failed on import after passing the preview: {string.Join("; ", errs.Values)}");
                     }
                 };

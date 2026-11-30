@@ -27,6 +27,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { errorText } from "@/lib/actions";
 import { Dialog } from "@/components/Dialog";
 import { DemoDataDialog } from "@/components/DemoDataDialog";
 import { HelpButton } from "@/components/Help";
@@ -307,7 +308,7 @@ function ChooseDialog({
       toast.success("Saved. Your Home shows what you chose.");
       onClose();
     },
-    onError: () => toast.error("That didn't save. Try again."),
+    onError: (e) => toast.error(errorText(e)),
   });
   const groups = (["turn", "coming", "admin"] as TileGroup[]).filter((g) =>
     data.tiles.some((t) => t.group === g),

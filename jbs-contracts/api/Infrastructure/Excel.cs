@@ -191,6 +191,7 @@ public static class Excel
             var money = Money(header, out problem);
             if (money is null) return null;
             if (money != decimal.Truncate(money.Value)) { problem = $"{header}: use a whole number."; return null; }
+            if (money is > int.MaxValue or < int.MinValue) { problem = $"{header}: that number is too big."; return null; }
             return (int)money.Value;
         }
     }

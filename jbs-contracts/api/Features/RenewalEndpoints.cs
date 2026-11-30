@@ -67,9 +67,10 @@ public static class RenewalEndpoints
                 if (note is { Length: > 1000 }) return TooLong("note", 1000);
                 var today = DateOnly.FromDateTime(HomeEndpoints.Today(clock));
                 DateOnly? plannedEnd = null;
-                if (decision == "LetItEnd" && (c.IsEvergreen || c.EndDate is null))
+                if (decision == "LetItEnd" && (c.IsEvergreen || c.EndDate is null || c.ContinuesUntilReplaced))
                 {
-                    // Evergreen (or no end date): the owner says when it will end once notice is given (D-68).
+                    // Evergreen, no end date, or continuing until replaced (its end date has or will come and go): the owner says when
+                    // it will end once notice is given (D-68, D-121).
                     if (body.Date is not { } end) return ApiResults.Invalid("Enter the date it will end.", new() { ["date"] = "Enter the date it will end, once notice is given." });
                     if (end < today) return ApiResults.Invalid("That date has passed.", new() { ["date"] = "Choose today or a later date. To end it now, use End early." });
                     plannedEnd = end;
@@ -94,7 +95,7 @@ public static class RenewalEndpoints
                 if (decision == "Renew")
                 {
                     var existing = await x.C.ExecuteScalarAsync<int?>("SELECT TOP (1) Id FROM contracts.Contract WHERE RenewsContractId = @id AND Stage <> N'Withdrawn'", new { id }, x.Tx);
-                    x.Result = new { renewalId = existing ?? await StartRenewalAsync(x) };
+                    x.Result = new { renewalId = existing ?? await StartRenewalAsync(x, today) };
                 }
                 return null;
             }, audit));
@@ -109,11 +110,13 @@ public static class RenewalEndpoints
                 var problems = new Dictionary<string, string>();
                 if (reason is null) problems["note"] = "Say why it's ending, for example \"Supplier went into administration\".";
                 else if (reason.Length > 1000) problems["note"] = "Keep it under 1,000 characters.";
+                var today = DateOnly.FromDateTime(HomeEndpoints.Today(clock));
+                // Carrying on past its end date (continuing until replaced, D-121, or imported still current): it really ends later.
+                var pastEnd = c.ContinuesUntilReplaced || (c.EndDate is { } was && DateOnly.FromDateTime(was) < today);
                 if (body.Date is not { } date) problems["date"] = "Enter the date it ends.";
                 else if (c.EffectiveDate is { } eff && date < DateOnly.FromDateTime(eff)) problems["date"] = $"It can't end before it took effect ({Day(eff)}).";
-                else if (c.EndDate is { } end && !c.IsEvergreen && date > DateOnly.FromDateTime(end)) problems["date"] = $"That's after its end date ({Day(end)}). Choose an earlier date.";
+                else if (c.EndDate is { } end && !c.IsEvergreen && !pastEnd && date > DateOnly.FromDateTime(end)) problems["date"] = $"That's after its end date ({Day(end)}). Choose an earlier date.";
                 if (problems.Count > 0) return ApiResults.Invalid(problems.Values.First(), problems);
-                var today = DateOnly.FromDateTime(HomeEndpoints.Today(clock));
                 var p = new DynamicParameters(new { reason, me = x.Me.Id, id });
                 p.Add("date", body.Date!.Value.ToDateTime(TimeOnly.MinValue), System.Data.DbType.Date);
                 if (body.Date <= today)
@@ -242,14 +245,17 @@ public static class RenewalEndpoints
         : x.Contract.Stage != "Effective" ? ApiResults.NotAllowed($"It isn't Effective (it's {ContractEndpoints.StageNames[x.Contract.Stage]}).")
         : null;
 
-    /// <summary>Copies the contract into a new Draft that renews it (D-12): same supplier, owner and details; it starts the day after the old one ends.</summary>
-    private static async Task<int> StartRenewalAsync(Ctx x)
+    /// <summary>
+    /// Copies the contract into a new Draft that renews it (D-12): same supplier, owner and details; it starts the day after the old one
+    /// ends. When that day has already gone (continuing until replaced, D-121), the start is left for the owner to fill in.
+    /// </summary>
+    private static async Task<int> StartRenewalAsync(Ctx x, DateOnly today)
     {
         var c = x.Contract;
         var reference = await ContractNumbers.NextAsync(x.C, x.Tx);
         var title = c.Title.Length > 190 ? c.Title[..190] : c.Title;
         var p = new DynamicParameters(new { reference, title = $"{title} (renewal)", id = c.Id, me = x.Me.Id });
-        p.Add("start", c.EndDate is { } end && !c.IsEvergreen ? end.AddDays(1) : (DateTime?)null, System.Data.DbType.Date);
+        p.Add("start", c.EndDate is { } end && !c.IsEvergreen && DateOnly.FromDateTime(end) >= today ? end.AddDays(1) : (DateTime?)null, System.Data.DbType.Date);
         var newId = await x.C.ExecuteScalarAsync<int>("""
             INSERT INTO contracts.Contract (Reference, Title, Description, SupplierId, CategoryId, AgreementTypeId, OwnerId, BackupOwnerId,
                 IsConfidential, Value, CurrencyCode, SapOutlineAgreement, StartDate, IsEvergreen, AutoRenews, RenewalTermMonths, ContinuesUntilReplaced, NoticePeriodDays, ReviewMonthsBeforeEnd, NeedsLegalReview, RenewsContractId,

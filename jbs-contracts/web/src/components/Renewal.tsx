@@ -157,7 +157,7 @@ function DecisionDialog({ data, onClose }: { data: ContractDetail; onClose: () =
   const [date, setDate] = useState(data.renewal.plannedEndDate ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const action = useAction(data)
-  const needsDate = decision === 'LetItEnd' && (c.isEvergreen || !c.endDate)
+  const needsDate = decision === 'LetItEnd' && (c.isEvergreen || !c.endDate || c.continuesUntilReplaced)
   const save = () => {
     if (!decision) return setErrors({ decision: 'Choose a decision.' })
     if (needsDate && !date) return setErrors({ date: 'Enter the date it will end, once notice is given.' })
@@ -211,7 +211,13 @@ function DecisionDialog({ data, onClose }: { data: ContractDetail; onClose: () =
           )}
         </fieldset>
         {needsDate && (
-          <Field label="Date it ends" required error={errors.date} help={c.isEvergreen ? "It's evergreen, so say when it will end once notice is given." : 'It has no end date, so say when it will end.'}>
+          <Field label="Date it ends" required error={errors.date} help={
+            c.isEvergreen
+              ? "It's evergreen, so say when it will end once notice is given."
+              : c.continuesUntilReplaced
+                ? 'It continues until replaced, so say when it will actually end.'
+                : 'It has no end date, so say when it will end.'
+          }>
             {(p) => <TextInput {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-56" />}
           </Field>
         )}

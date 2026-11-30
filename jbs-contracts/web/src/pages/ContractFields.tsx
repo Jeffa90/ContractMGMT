@@ -126,7 +126,7 @@ function Designer({ saved }: { saved: Layout }) {
     },
     onError: (e) => {
       if (e instanceof ApiError) setProblems(Object.keys(e.fields).length ? Object.values(e.fields) : [e.message])
-      else setProblems(['Something went wrong. Try again.'])
+      else setProblems(["Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin."])
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
   })
@@ -225,7 +225,7 @@ function Designer({ saved }: { saved: Layout }) {
                           {f.isRuleField && <Badge icon={<Lock aria-hidden className="size-3" />}>Needed by the rules</Badge>}
                           {f.showInList && <Badge>List column</Badge>}
                           {f.filterable && canFilter(f) && <Badge>Filter</Badge>}
-                          {f.isHidden && <Badge tone="warning">Removed</Badge>}
+                          {f.isHidden && <Badge tone="warning">Hidden</Badge>}
                         </span>
                       </span>
                       <span className="flex gap-1">
@@ -239,7 +239,7 @@ function Designer({ saved }: { saved: Layout }) {
                           <Pencil aria-hidden className="size-4" />
                         </Button>
                         {!f.isRuleField && (
-                          <Button variant="ghost" className="px-3" aria-label={f.isHidden ? `Bring back ${f.label}` : `Remove ${f.label}`} onClick={() => updateField(f.key, { isHidden: !f.isHidden })}>
+                          <Button variant="ghost" className="px-3" aria-label={f.isHidden ? `Bring back ${f.label}` : `Hide ${f.label}`} onClick={() => updateField(f.key, { isHidden: !f.isHidden })}>
                             {f.isHidden ? <RotateCcw aria-hidden className="size-4" /> : <EyeOff aria-hidden className="size-4" />}
                           </Button>
                         )}

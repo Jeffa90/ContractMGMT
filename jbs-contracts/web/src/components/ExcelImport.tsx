@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleDashed, FileDown, FileSpreadsheet, FileUp, PencilLine, PlusCircle, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ApiError } from '@/lib/api'
+import { ApiError, failedRequest } from '@/lib/api'
 import { Dialog } from './Dialog'
 import { DropZone } from './DropZone'
 import { Alert, Badge, Button, Segmented } from './ui'
@@ -37,10 +37,10 @@ async function send(kind: ExcelKind, step: 'preview' | 'import', file: File): Pr
   try {
     response = await fetch(`/api/excel/${kind}/${step}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-JBS-Contracts': '1', Accept: 'application/json' }, body: form })
   } catch {
-    throw new ApiError(0, { code: 'offline', message: "We couldn't reach JBS Contracts. Check your connection and try again." })
+    throw new ApiError(0, { code: 'offline', message: "We couldn't reach JBS Contracts. Check you're connected to the JBS network, then try again." })
   }
   const body = await response.json().catch(() => undefined)
-  if (!response.ok) throw new ApiError(response.status, body?.message ? body : { code: 'error', message: 'That didn\'t work. Try again.' })
+  if (!response.ok) throw new ApiError(response.status, body?.message ? body : failedRequest(response.status))
   return body as Result
 }
 

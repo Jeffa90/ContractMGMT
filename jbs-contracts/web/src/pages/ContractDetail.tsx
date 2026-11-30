@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BackLink } from '@/components/BackLink'
-import { Check, Download, FileText, History, Lock, Pencil, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Check, CircleX, Download, FileText, History, Lock, Pencil, Sparkles, Upload } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import { Alert, Button, Card, EmptyState, Field, Skeleton } from '@/components/u
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { documentKinds, isContinuing, journey, uploadDocument, withAddedKinds, type Contract, type ContractDetail, type ContractDocument, type Lists } from '@/lib/contracts'
-import { daysUntil, formatBytes, formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
+import { dayCount, daysUntil, formatBytes, formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
 import { arrange, type Layout, type LayoutField } from '@/lib/layout'
 import { useMe } from '@/lib/me'
 import { undoApproval } from '@/lib/actions'
@@ -144,7 +144,13 @@ export function ContractDetailPage() {
     )
   }
   if (layout.isPending) return <Skeleton className="h-64 w-full" />
-  return <Detail data={detail.data} layout={layout.data ?? { versionId: 0, sections: [], fields: [] }} />
+  if (layout.isError)
+    return (
+      <Alert tone="danger" title="We couldn't load the contract's details.">
+        {(layout.error as Error).message} Refresh the page to try again.
+      </Alert>
+    )
+  return <Detail data={detail.data} layout={layout.data} />
 }
 
 function Detail({ data, layout }: { data: ContractDetail; layout: Layout }) {
@@ -210,7 +216,11 @@ function Detail({ data, layout }: { data: ContractDetail; layout: Layout }) {
         </Alert>
       )}
       {notice !== null && c.stage === 'Effective' && !data.renewal.decision && notice <= 30 && !continuing && (
-        <Alert tone={notice < 0 ? 'danger' : 'warning'} title={notice < 0 ? `The notice deadline passed ${-notice} days ago (${formatDate(c.noticeDeadline)}).` : `The notice deadline is in ${notice} days (${formatDate(c.noticeDeadline)}).`} />
+        <Alert tone={notice < 0 ? 'danger' : 'warning'} title={
+            notice < 0
+              ? `The notice deadline passed ${notice === -1 ? 'yesterday' : `${dayCount(-notice)} ago`} (${formatDate(c.noticeDeadline)}).`
+              : `The notice deadline is ${notice === 0 ? 'today' : `in ${dayCount(notice)}`} (${formatDate(c.noticeDeadline)}).`
+          } />
       )}
 
       {c.stage !== 'Withdrawn' && <ProgressPanel data={data} tracker={<Tracker c={c} />} />}
@@ -272,7 +282,7 @@ function Detail({ data, layout }: { data: ContractDetail; layout: Layout }) {
 
       {data.canWithdraw && (
         <div>
-          <Button variant="ghost" className="text-danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setWithdrawing(true)}>
+          <Button variant="ghost" className="text-danger" icon={<CircleX aria-hidden className="size-4" />} onClick={() => setWithdrawing(true)}>
             Withdraw this contract
           </Button>
         </div>

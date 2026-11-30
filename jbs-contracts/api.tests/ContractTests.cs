@@ -230,7 +230,10 @@ public sealed class ContractTests(AppFixture app)
 
         Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync($"/api/contracts/{id}/documents/{documentId}/remove", null, Ct)).StatusCode);
         Assert.Equal(0, (await GetAsync(owner, id)).GetProperty("documents").GetArrayLength());
-        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/documents/{versionId}/file", Ct)).StatusCode); // kept, not deleted
+        // Kept, not deleted: admins (and auditors and Legal) can still open it; others can't, even by its address.
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/api/documents/{versionId}/file", Ct)).StatusCode);
+        using var admin = app.ClientFor(AppFixture.AdminAccount);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/documents/{versionId}/file", Ct)).StatusCode);
     }
 
     [Fact]

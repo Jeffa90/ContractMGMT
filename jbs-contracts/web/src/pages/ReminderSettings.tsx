@@ -57,7 +57,7 @@ const sample: Record<string, string> = {
   Reference: "JBSAUS0000412",
   Supplier: "Southern Cross Freight",
   Owner: "Chris Taylor",
-  "Due date": "Mon 12 Jan 2027",
+  "Due date": "Tue 12 Jan 2027",
   Days: "30",
   "Added by": "Alex Admin",
   Roles: "Contract owner, Legal",

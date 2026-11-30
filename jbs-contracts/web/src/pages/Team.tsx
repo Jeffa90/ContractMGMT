@@ -320,7 +320,7 @@ function PersonCard({ p }: { p: Person }) {
                         ? `Action: "${x.what}"`
                         : "Business review"}{" "}
                       due {formatDate(x.due)}
-                      {x.days < 0 ? `, ${-x.days} days overdue` : ""}
+                      {x.days < 0 ? `, ${dayCount(-x.days)} overdue` : ""}
                     </span>
                   </li>
                 ))}

@@ -342,7 +342,10 @@ public static class ReportEndpoints
             double Days(DateTime since) => Math.Max(0, (now - since).TotalDays);
             string[] order = ["Draft", "LegalReview", "Signing", "Approval"];
             var counts = await c.QueryAsync<(string Stage, int Count)>($"SELECT k.Stage, COUNT(*) FROM contracts.Contract k WHERE {ContractAccess.VisibleSql("k")} GROUP BY k.Stage", ContractAccess.Params(me!));
-            var variations = await c.QueryAsync<(string Stage, int Count)>("SELECT Stage, COUNT(*) FROM contracts.Variation WHERE Stage IN (N'Draft', N'LegalReview', N'Approval') GROUP BY Stage");
+            var variations = await c.QueryAsync<(string Stage, int Count)>($"""
+                SELECT v.Stage, COUNT(*) FROM contracts.Variation v JOIN contracts.Contract k ON k.Id = v.ContractId
+                WHERE v.Stage IN (N'Draft', N'LegalReview', N'Approval') AND {ContractAccess.VisibleSql("k")} GROUP BY v.Stage
+                """, ContractAccess.Params(me!));
             return Results.Ok(new
             {
                 stages = order.Select(st =>

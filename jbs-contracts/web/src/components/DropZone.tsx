@@ -110,6 +110,9 @@ export function DropZone({
   onFile,
   onFiles,
   icon,
+  id,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
 }: {
   /** The file types allowed, for example ['.xlsx'] or ['.xlsx', '.csv']. */
   extensions: string[]
@@ -125,6 +128,10 @@ export function DropZone({
   onFile?: (f: File) => void
   onFiles?: (f: File[]) => void
   icon?: ReactNode
+  /** From the Field around it: its help and error describe the Choose button (which keeps its own name, for example "Choose the signed copy"). */
+  id?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -160,7 +167,14 @@ export function DropZone({
         }}
       />
       <span className="hidden text-sm text-muted-foreground md:block">{over ? 'Drop it here' : `Drag ${what} here, or`}</span>
-      <Button icon={icon ?? <Upload aria-hidden className="size-4" />} loading={busy} onClick={() => input.current?.click()}>
+      <Button
+        data-field-id={id}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+        icon={icon ?? <Upload aria-hidden className="size-4" />}
+        loading={busy}
+        onClick={() => input.current?.click()}
+      >
         {label}
       </Button>
       {!multiple && (

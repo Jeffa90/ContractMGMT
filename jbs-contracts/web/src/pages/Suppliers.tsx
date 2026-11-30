@@ -80,7 +80,7 @@ export function SuppliersPage() {
             title={search ? `No suppliers match "${search}".` : show === 'hidden' ? 'No hidden suppliers.' : 'No suppliers yet. Suppliers you add will appear here.'}
             action={
               canChange && !search && show === 'active' ? (
-                <Button variant="primary" onClick={() => setEditing('new')}>
+                <Button onClick={() => setEditing('new')}>
                   Add supplier
                 </Button>
               ) : undefined
@@ -100,7 +100,7 @@ export function SuppliersPage() {
                     <p className="tabular text-xs text-muted-foreground">
                       {[
                         s.abn ? `ABN ${formatAbn(s.abn)}` : null,
-                        s.vendorNumber ? `Vendor ${s.vendorNumber}` : null,
+                        s.vendorNumber ? `SAP vendor ${s.vendorNumber}` : null,
                         s.parentSupplierName ? `Part of ${s.parentSupplierName}` : null,
                         s.memberCount > 0 ? `Group of ${s.memberCount + 1}` : null,
                       ]

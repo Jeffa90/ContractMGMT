@@ -574,8 +574,8 @@ function SendForApprovalDialog({ data, onClose }: { data: ContractDetail; onClos
           </p>
         ) : (
           <Field label="Signed copy" required error={errors.signedCopy} help="The signed PDF from DocuSign. It's added to the contract's Documents.">
-            {() => (
-              <DropZone extensions={['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg']} what="the signed copy (PDF, Word or image)" label="Choose the signed copy" file={file} onFile={setFile} />
+            {(p) => (
+              <DropZone {...p} extensions={['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg']} what="the signed copy (PDF, Word or image)" label="Choose the signed copy" file={file} onFile={setFile} />
             )}
           </Field>
         )}

@@ -24,7 +24,7 @@ export const Button = forwardRef<
         variant === 'primary' && 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
         variant === 'secondary' && 'border border-input bg-card text-foreground hover:bg-muted',
         variant === 'ghost' && 'text-foreground hover:bg-muted',
-        variant === 'danger' && 'bg-danger text-white hover:opacity-90',
+        variant === 'danger' && 'bg-danger text-danger-foreground hover:opacity-90',
         variant === 'link' && 'min-h-0 px-0 text-primary underline-offset-4 hover:underline',
         className,
       )}
@@ -215,16 +215,32 @@ export function Segmented<T extends string>({
 }) {
   return (
     // Scrolls sideways on narrow screens rather than cutting options off.
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-[var(--radius-control)] border border-border bg-card p-1 [scrollbar-width:none]">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex max-w-full overflow-x-auto rounded-[var(--radius-control)] border border-border bg-card p-1 [scrollbar-width:none]"
+      onKeyDown={(e) => {
+        // Arrow keys move the choice, as screen readers announce for a radio group; Tab leaves the group.
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+        if (!step) return
+        e.preventDefault()
+        const at = options.findIndex((o) => o.value === value)
+        const next = options[(at + step + options.length) % options.length]
+        onChange(next.value)
+        const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+        buttons[options.indexOf(next)]?.focus()
+      }}
+    >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={value === o.value || !options.some((x) => x.value === value) ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(
-            'min-h-9 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors',
+            'min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors',
             value === o.value ? 'bg-primary-soft text-primary-soft-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >

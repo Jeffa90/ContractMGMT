@@ -34,7 +34,7 @@ function Turn({ c }: { c: ContractListItem }) {
 function KeyDate({ c }: { c: ContractListItem }) {
   if (c.stage === 'Withdrawn') return <span className="text-muted-foreground">Withdrawn</span>
   // Past its end date and carrying on under the same terms (D-121): not overdue. (Contracts with a decision drop out of the overdue look on Renewals.)
-  if (isContinuing(c)) return <span>Continuing until replaced</span>
+  if (isContinuing(c, c.renewalDecision !== null)) return <span>Continuing until replaced</span>
   const [label, value] = c.noticeDeadline ? ['Notice', c.noticeDeadline] : c.endDate ? ['Ends', c.endDate] : c.isEvergreen ? ['Evergreen', null] : [null, null]
   if (!label) return <span className="text-muted-foreground">No dates yet</span>
   if (!value) return <span>{label}</span>
@@ -219,7 +219,7 @@ export function ContractsPage() {
               filterCount > 0 ? (
                 <Button onClick={clearFilters}>Clear filters</Button>
               ) : person.roles.contractOwner && !q && view !== 'closed' ? (
-                <Link to="/contracts/new" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-primary px-4 font-medium text-primary-foreground hover:bg-primary-hover">
+                <Link to="/contracts/new" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-input bg-card px-4 font-medium hover:bg-muted">
                   Add contract
                 </Link>
               ) : undefined

@@ -14,7 +14,7 @@ export function QaClearDialog({ onClose }: { onClose: () => void }) {
     mutationFn: () => api.post<{ contracts: number; suppliers: number; files: number }>('/api/admin/qa-clear', { confirm }),
     onSuccess: (r) => {
       void queryClient.invalidateQueries()
-      toast.success(`QA cleared: ${r.contracts} contracts, ${r.suppliers} suppliers and ${r.files} files removed. Numbers start again at JBSAUS0000001.`)
+      toast.success(`QA cleared: ${r.contracts} contracts, ${r.suppliers} suppliers and ${r.files} files removed. Numbers start again at JBSAUS0001001.`)
       onClose()
     },
     onError: (e) => setError(e instanceof ApiError ? (e.fields.confirm ?? e.message) : "That didn't work. Try again."),
@@ -38,7 +38,7 @@ export function QaClearDialog({ onClose }: { onClose: () => void }) {
         <Alert tone="warning" title="This removes, for everyone on QA:">
           Every contract (with its documents, Variations, Legal conversation, approvals and reminders), every supplier (with its documents,
           contacts and business reviews), and the categories, agreement types, sites, business units, entities and functions. Contract numbers
-          start again at JBSAUS0000001.
+          start again at JBSAUS0001001.
         </Alert>
         <p>
           <strong>Kept:</strong> people and their ticks, settings, email wording, reminder settings, contract fields, currencies, supplier tiers and

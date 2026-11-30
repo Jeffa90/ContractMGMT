@@ -116,6 +116,7 @@ public static class ListsEndpoints
             if (refusal is not null) return refusal;
             var name = (body.Name ?? "").Trim();
             if (name.Length == 0 || name.Length > 100) return ApiResults.Invalid("Check the name.", new() { ["name"] = name.Length == 0 ? "Type a name." : "Keep it under 100 characters." });
+            if (CategoryTree.HasPathMark(name)) return ApiResults.Invalid("Check the name.", new() { ["name"] = CategoryTree.PathMarkProblem });
             await using var c = await db.OpenAsync();
             await using var tx = await Db.BeginWriteAsync(c);
             // Three levels (D-115): a family, a category in a family, a subcategory in a category.
@@ -154,6 +155,7 @@ public static class ListsEndpoints
             if (before is null) return ApiResults.NotFound("We couldn't find that category.");
             var name = (body.Name ?? before.Name).Trim();
             if (name.Length == 0 || name.Length > 100) return ApiResults.Invalid("Check the name.", new() { ["name"] = "Type a name under 100 characters." });
+            if (CategoryTree.HasPathMark(name)) return ApiResults.Invalid("Check the name.", new() { ["name"] = CategoryTree.PathMarkProblem });
             var clash = await c.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM contracts.Category WITH (UPDLOCK, HOLDLOCK) WHERE ParentKey = ISNULL(@ParentId, 0) AND NameKey = UPPER(@name) AND Id <> @id", new { before.ParentId, name, id }, tx);
             if (clash > 0) return ApiResults.Invalid("That's already there.", new() { ["name"] = $"{name} is already there." });
             var active = body.IsActive ?? before.IsActive;

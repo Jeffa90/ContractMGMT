@@ -8,6 +8,10 @@ namespace JbsContracts.Api.Features;
 public sealed class CategoryTree
 {
     public const int MaxDepth = 3;
+
+    /// <summary>A category name can't contain the marks that separate the levels of a path (">" or "›"), or paths would break.</summary>
+    public static bool HasPathMark(string name) => name.Contains('>') || name.Contains('›');
+    public const string PathMarkProblem = "Leave out > and ›: they separate the levels (Family > Category > Subcategory).";
     public static readonly string[] LevelNames = ["family", "category", "subcategory"];
 
     private readonly Dictionary<int, CategoryRow> byId;

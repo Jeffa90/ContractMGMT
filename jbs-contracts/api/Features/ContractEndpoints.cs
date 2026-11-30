@@ -7,6 +7,8 @@ namespace JbsContracts.Api.Features;
 
 public sealed class ContractRow
 {
+    /// <summary>Who last sent it for approval: they can't approve it (A-07).</summary>
+    public int? SentForApprovalById { get; set; }
     public int Id { get; set; }
     public string Reference { get; set; } = "";
     public string Title { get; set; } = "";
@@ -272,7 +274,7 @@ public static class ContractEndpoints
                 reminders = await RenewalEndpoints.RemindersAsync(c, id),
                 sentBack = await ApprovalEndpoints.SentBackAsync(c, row),
                 cannotApproveReason = row.Stage == "Approval" && me!.IsApprover && ApprovalEndpoints.IsInvolved(me, row)
-                    ? "You can't approve this one because you raised it, own it or are its backup. Another approver can." : null,
+                    ? "You can't approve this one because you raised it, own it, are its backup or sent it for approval. Another approver can." : null,
                 hasSignedCopy = await c.ExecuteScalarAsync<bool>("SELECT CASE WHEN EXISTS (SELECT 1 FROM contracts.Document WHERE ContractId = @id AND Kind = N'SignedCopy' AND IsRemoved = 0) THEN 1 ELSE 0 END", new { id }),
                 missingRequired = row.Stage == "Draft" ? (await LegalEndpoints.MissingRequiredAsync(c, null, row, definitions)).Select(m => m.Label) : [],
                 legalPeople = me!.IsLegal ? await c.QueryAsync<IdName>("SELECT Id, Name FROM contracts.Person WHERE IsActive = 1 AND IsLegal = 1 ORDER BY Name") : [],
@@ -523,7 +525,7 @@ public static class ContractEndpoints
         r.Id, r.Reference, r.Title, r.SupplierName, r.Stage, StageName = StageNames[r.Stage], StageSinceUtc = DateTime.SpecifyKind(r.StageSinceUtc, DateTimeKind.Utc),
         r.OwnerId, r.OwnerName, r.BackupOwnerId, r.IsConfidential, r.CategoryDisplay, r.Value, r.CurrencyCode,
         EndDate = D(r.EndDate), r.IsEvergreen, r.ContinuesUntilReplaced, NoticeDeadline = D(r.NoticeDeadline), UpdatedUtc = DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc),
-        r.WhoseTurn, r.LegalPersonName, TurnSinceUtc = Utc(r.TurnSinceUtc),
+        r.RenewalDecision, r.WhoseTurn, r.LegalPersonName, TurnSinceUtc = Utc(r.TurnSinceUtc),
     };
 
     public static DateTime? Utc(DateTime? d) => d is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
@@ -609,7 +611,7 @@ public static class ContractEndpoints
     {
         var f = new Dictionary<string, string>();
         var title = (b.Title ?? "").Trim();
-        if (title.Length == 0) f["title"] = "Give the contract a title, for example \"Freight services 2026\".";
+        if (title.Length == 0) f["title"] = "Give the contract a title, for example \"Acme Casings_Supply Agreement_Collagen Casing\".";
         else if (title.Length > 200) f["title"] = "Keep the title under 200 characters.";
         var description = string.IsNullOrWhiteSpace(b.Description) ? null : b.Description.Trim();
         if (description is { Length: > 4000 }) f["description"] = "Keep the description under 4,000 characters.";

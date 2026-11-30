@@ -52,7 +52,7 @@
       "video": true,
       "steps": [
         "**Home** is your to-do list. Each tile shows contracts waiting for you; click one to open them.",
-        "**Urgent** lists notice deadlines that have passed or are due within a week, each with what to do.",
+        "**Urgent** lists notice deadlines that have passed or are due within a week, and end dates passed with no decision, each with what to do.",
         "Click **Search** or press Ctrl+K to find any contract or supplier by name, reference or SAP number.",
         "Use the menu to move around: **Contracts**, **Renewals** and **Suppliers**.",
         "Click **?** beside any page title for help with that screen, or open **Help** from the menu."
@@ -77,7 +77,7 @@
         "The **Title** fills in from them as Supplier_Agreement type_What it covers, so every title follows the same pattern. If your admin lets people type their own, you can type over it.",
         "Add the value, dates and notice period if you know them. A draft only needs enough for its title; the rest is checked when you send it on.",
         "Leave **Needs Legal review** ticked unless Legal has agreed it doesn't need one.",
-        "Click **Save draft**. The contract gets its reference, for example JBSAUS0000416."
+        "Click **Save draft**. The contract gets its reference, for example JBSAUS0001016."
       ]
     },
     {
@@ -97,7 +97,7 @@
         "Open the contract and scroll down to **Documents**.",
         "Choose the **Kind**, for example Draft or Signed copy.",
         "Click **Add document** and choose the file: PDF, Word, Excel, Outlook email, text or an image, up to 25 MB.",
-        "To replace a document but keep the earlier one, click the **new version** button beside it. Every version stays in the history."
+        "To replace a document but keep the earlier one, click **New version** beside it. Every version stays in the history."
       ]
     },
     {
@@ -134,7 +134,7 @@
       "steps": [
         "Open the contract. You can withdraw it from Draft, Legal review or Signing.",
         "Scroll to the bottom and click **Withdraw this contract**.",
-        "Say why it isn't going ahead, then confirm. It moves to Closed and keeps its history."
+        "Say why it isn't going ahead, then click **Withdraw**. It's marked Withdrawn (under **Closed** on Contracts) and keeps its history."
       ]
     },
     {
@@ -178,6 +178,26 @@
       ]
     },
     {
+      "id": "legal-record",
+      "group": "legal",
+      "title": "Download the Legal record for your matter file",
+      "summary": "The conversation and its files in one ZIP, for Legal's own matter system.",
+      "who": [
+        "legal",
+        "admin"
+      ],
+      "screens": [
+        "contract",
+        "variation"
+      ],
+      "video": false,
+      "steps": [
+        "Open the contract (or the Variation) and go to its **Legal conversation**.",
+        "Click **Download for your matter file**.",
+        "Save the ZIP. It has a Word record of the contract's basic details and the whole conversation, and every file attached to it, numbered to match. The download is recorded in Activity."
+      ]
+    },
+    {
       "id": "send-for-approval",
       "group": "signing",
       "title": "Send a signed contract for approval",
@@ -193,7 +213,7 @@
         "Sign the contract in DocuSign as usual. In JBS Contracts it shows as Signing.",
         "Open the contract and click **Send for approval**.",
         "Attach the **Signed copy** and enter the **Effective date**. The date is required and never filled in for you.",
-        "Click **Send for approval**. The Group Head and approvers are emailed."
+        "Click **Send for approval**. The Group Head is emailed (or the other approvers, if the Group Head can't approve this one)."
       ]
     },
     {
@@ -256,7 +276,7 @@
         "Go to **Renewals**. Overdue notice deadlines are at the top.",
         "Click **Record decision** on a contract.",
         "Choose **Renew**, **Let it end** or **Renegotiate**, and add a short note.",
-        "Click **Save decision**. The reminder emails for it stop. Renew starts a new draft linked to this contract."
+        "Click **Save decision** (for Renew, **Renew and start the draft**). The reminder emails for it stop. Renew starts a new draft linked to this contract."
       ]
     },
     {
@@ -273,7 +293,7 @@
       "video": false,
       "steps": [
         "Open the Effective contract and click **Review done**.",
-        "Add a short note and, if it needs another review, the next review date.",
+        "Add the **Next review date (optional)** if it needs another review.",
         "Click **Save**. Review reminders start again from the new date."
       ]
     },
@@ -301,7 +321,7 @@
       "id": "hand-over",
       "group": "changes",
       "title": "Hand over a contract",
-      "summary": "Change the owner or backup at any time.",
+      "summary": "Change the owner or backup of an Effective contract.",
       "who": [
         "contractOwner"
       ],
@@ -330,8 +350,8 @@
       "steps": [
         "Use this only for a mistake, such as a mistyped supplier name. Real changes go through a Variation.",
         "Open the contract and click **Emergency unlock**.",
-        "Say why, choose how long (1 to 4 hours), and confirm. A banner shows while it's unlocked, and only admins can edit.",
-        "Fix the mistake, then click **Lock it again now**. Every edit records the unlock and its reason."
+        "Say why, choose **For how long** (1 to 4 hours), and click **Unlock**. A banner shows while it's unlocked, and only admins can edit.",
+        "Click **Edit details**, fix the mistake and save, then click **Lock it again now**. Every edit records the unlock and its reason."
       ]
     },
     {
@@ -350,8 +370,8 @@
       "video": true,
       "steps": [
         "Go to **Suppliers** and click the supplier's name.",
-        "On **Overview**, click **Edit**. Choose the **Relationship owner** and the **Tier**.",
-        "Set the **Risk** and say why, and when the **Next business review** is due. Click **Save details**.",
+        "On **Overview**, click **Edit**. Choose the **Relationship owner**, and leave **Tier** on Automatic unless you need to set it by hand.",
+        "Set the **Risk** and say why, and when the **Next business review due** is. Click **Save details**.",
         "Click **Add contact** to add someone at the supplier, with their role, email and phone."
       ]
     },
@@ -395,6 +415,27 @@
         "Give an overall rating, and score quality, delivery, service and cost from 1 to 5.",
         "Click **Add an action** for each thing agreed: what, who (someone at JBS, or the supplier) and when. Then set when the next review is due.",
         "Click **Add review**, then **Attach a file** for the deck or minutes. **Word** and **Print** give you the review as minutes. JBS people with an action are emailed; the supplier's actions show on the relationship owner's Home."
+      ]
+    },
+    {
+      "id": "supplier-group",
+      "group": "suppliers",
+      "title": "Put suppliers in a group",
+      "summary": "For a franchise and the like: the head company's contracts cover every supplier in its group.",
+      "who": [
+        "procurement",
+        "admin"
+      ],
+      "screens": [
+        "supplier",
+        "suppliers"
+      ],
+      "video": false,
+      "steps": [
+        "Open the head company's page (the supplier that signs the contracts).",
+        "On **Overview**, under its group, click **Add a supplier to this group** and choose each franchisee. Or, from a franchisee's page, click **Put in another supplier's group**.",
+        "The head company's contracts now show on each member's page, marked as the group's, and count towards its tier. Groups go one level only.",
+        "To set many at once, use the **Part of** column in the suppliers sheet (Suppliers, **Import from Excel**). **Reports**, **By supplier** lists every supplier a contract covers."
       ]
     },
     {
@@ -498,6 +539,24 @@
       ]
     },
     {
+      "id": "contract-titles",
+      "group": "admin",
+      "title": "Choose how contract titles are made",
+      "summary": "Always made from the details, or typed by people with a suggestion.",
+      "who": [
+        "admin"
+      ],
+      "screens": [
+        "fields"
+      ],
+      "video": false,
+      "steps": [
+        "Go to **Contract fields** under Admin.",
+        "In **Contract titles**, tick **Make the title from the details** to have every title read Supplier_Agreement type_What it covers; people can't type their own. Untick it to let them type their own (the form still suggests one).",
+        "It saves straight away and is recorded in Activity. Imported titles never change."
+      ]
+    },
+    {
       "id": "change-email",
       "group": "admin",
       "title": "Change a reminder or email",
@@ -531,9 +590,10 @@
       "steps": [
         "Go to **Import old contracts** under Admin and click **Choose the spreadsheet** (or drag it onto the box): Excel or CSV, one contract per row.",
         "Check where each column goes. Old reference, title, supplier, category and owner are needed; you can choose a default owner and category for rows without one.",
+        "Under **Translate drop-down values**, click **Show the values** and choose what each old category, site, owner and the like becomes, or click **Use translations from a file** (the file's choices replace what's on screen).",
         "Click **Check (nothing changes yet)**. Each row shows whether it goes in as Effective or Ended, is already there, or can't be imported and why.",
-        "Click **Import** and confirm. Current contracts become Effective and locked with their original dates; expired ones Ended.",
-        "Then add their files: choose (or drag in) the ZIPs, as many as you like, or drag in the whole folder of them. Each file is matched by the old or JBSAUS reference in its name, its folder or the ZIP's name. What each file is (signed copy, draft, variation, cover page) comes from words in its folder or name; change any that are wrong, then click **Add files**."
+        "Click **Import** (it says how many contracts) and confirm. Current contracts become Effective and locked with their original dates; expired, terminated and \"Ended (Renewed)\" ones Ended.",
+        "Then add their files: choose (or drag in) the ZIPs, as many as you like, or drag in the whole folder of them. Each file is matched by the old or JBSAUS reference in its name, its folder or the ZIP's name. What each file is (signed copy, draft, variation, cover page) comes from words in its folder or name; change any that are wrong, then click **Add** (it says how many files)."
       ]
     },
     {
@@ -552,7 +612,7 @@
       ],
       "video": false,
       "steps": [
-        "Click **Export to Excel** on the page. The file is also the template for importing.",
+        "Click **Export to Excel** on the page (on Suppliers, also **Export contacts**). The file is also the template for importing.",
         "Change or add rows in Excel. Blank cells leave what's there; nothing is deleted.",
         "Click **Import from Excel** and choose the file.",
         "Check what will be added, changed or not imported (and why), then click **Import** (it says how many rows)."

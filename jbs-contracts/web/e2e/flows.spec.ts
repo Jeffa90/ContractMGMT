@@ -368,9 +368,11 @@ function zipOf(files: Record<string, string>): Buffer {
 
 test('Files from many ZIPs at once: one per contract, matched by the ZIP name, added one after another', async ({ page, api }, info) => {
   const list = (await (await api.get('/api/contracts?view=all')).json()) as { reference: string; stage: string }[]
-  const [a, b] = list.filter((k) => k.stage === 'Effective').slice(-2)
+  // Drafts take files; a locked contract raised here (not imported) is refused: it takes files through a Variation or an unlock.
+  const [a, b] = list.filter((k) => k.stage === 'Draft').slice(-2)
+  const locked = list.find((k) => k.stage === 'Effective')!
   const stamp = `${info.project.name}-${Date.now()}`
-  const zips = [a, b].map((k) => ({
+  const zips = [a, b, locked].map((k) => ({
     name: `${k.reference}_Supply_agreement.zip`,
     mimeType: 'application/zip',
     buffer: zipOf({ [`General/signed agreement ${stamp}.pdf`]: `%PDF-1.4 ${k.reference} ${stamp}` }),
@@ -380,8 +382,11 @@ test('Files from many ZIPs at once: one per contract, matched by the ZIP name, a
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Choose ZIPs' }).click()
   await (await chooser).setFiles(zips)
-  await expect(page.getByText('2 ZIPs (')).toBeVisible()
+  await expect(page.getByText('3 ZIPs (')).toBeVisible()
   await expect(page.getByText('Matched (2 contracts)')).toBeVisible()
+  // With a problem, the list opens on the problems; the matched files are one click away.
+  await expect(page.getByText(/is locked and wasn't imported/)).toBeVisible()
+  await page.getByRole('radio', { name: /^Matched/ }).click()
   await expect(page.getByText(`In ${zips[0].name}`)).toBeVisible()
   await expectAccessible(page)
   await page.getByRole('button', { name: 'Add 2 files' }).click()

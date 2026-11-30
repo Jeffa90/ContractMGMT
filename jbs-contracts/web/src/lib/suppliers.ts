@@ -1,5 +1,5 @@
 // The supplier page's data (D-88, D-90).
-import { ApiError } from "./api";
+import { ApiError, failedRequest } from "./api";
 
 export type SupplierVersion = {
   id: number;
@@ -162,7 +162,7 @@ export async function uploadSupplierDocument(
     throw new ApiError(0, {
       code: "offline",
       message:
-        "We couldn't reach JBS Contracts. Check your connection and try again.",
+        "We couldn't reach JBS Contracts. Check you're connected to the JBS network, then try again.",
     });
   }
   const body = await response.json().catch(() => undefined);
@@ -171,7 +171,7 @@ export async function uploadSupplierDocument(
       response.status,
       body?.message
         ? body
-        : { code: "error", message: "The upload failed. Try again." },
+        : failedRequest(response.status),
     );
   return body as { id: number; versionId: number; version: number };
 }

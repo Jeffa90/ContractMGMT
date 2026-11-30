@@ -97,3 +97,13 @@ export type Me = {
   reminderDelivery: 'Each' | 'Daily' | 'Weekly' | null
   defaultReminderDelivery: 'Each' | 'Daily' | 'Weekly'
 }
+
+/**
+ * When an upload or form post fails without the app's own message (for example IIS refusing a file that's too big, or the server
+ * restarting), a plain message saying what happened and what to do.
+ */
+export function failedRequest(status: number): { code: string; message: string } {
+  if (status === 413) return { code: 'too-big', message: 'That file is too big to upload (the limit is 25 MB). Split it into smaller files and try again.' }
+  if (status === 502 || status === 503) return { code: 'unavailable', message: 'JBS Contracts is restarting or busy. Nothing was saved. Wait a minute and try again.' }
+  return { code: 'error', message: "Something went wrong on our side, so nothing was saved. Try again; if it keeps happening, tell your admin." }
+}

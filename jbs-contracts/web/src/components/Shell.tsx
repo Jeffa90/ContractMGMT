@@ -29,6 +29,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/actions";
 import { api } from "@/lib/api";
 import { NavLink, Outlet } from "react-router";
 import { openSearch } from "@/lib/search";
@@ -201,7 +202,7 @@ function PersonMenu({ collapsed }: { collapsed?: boolean }) {
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       toast.success("Saved. Your reminders come that way from tomorrow morning.");
     },
-    onError: () => toast.error("That didn't save. Try again."),
+    onError: (e) => toast.error(errorText(e)),
   });
   const deliveryNow = delivery.isPending ? delivery.variables : (reminderDelivery ?? defaultReminderDelivery);
   const deliveryLabel = (value: string, label: string) => (reminderDelivery === null && value === defaultReminderDelivery ? `${label} (default)` : label);
@@ -442,6 +443,11 @@ export function Shell() {
           <div
             id="mobile-menu"
             className="fixed inset-x-0 top-[61px] bottom-0 z-30 flex flex-col gap-4 overflow-y-auto bg-card p-4 md:hidden"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setMobileOpen(false);
+              document.querySelector<HTMLButtonElement>('[aria-controls="mobile-menu"]')?.focus();
+            }}
           >
             <NavLinks onNavigate={() => setMobileOpen(false)} />
             <div className="mt-auto border-t border-border pt-3">

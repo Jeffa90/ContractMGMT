@@ -173,7 +173,7 @@ public sealed class ReminderJob(Db db, AuditLog audit, AppSettings settings, Tim
         var ending = (await c.QueryAsync<Row>("""
             SELECT Id, Reference, Title, OwnerId, EndDate, PlannedEndDate, EndedReason FROM contracts.Contract
             WHERE Stage = N'Effective' AND RenewalDecision = N'LetItEnd'
-              AND ((PlannedEndDate IS NOT NULL AND PlannedEndDate <= @today) OR (PlannedEndDate IS NULL AND IsEvergreen = 0 AND EndDate < @today))
+              AND ((PlannedEndDate IS NOT NULL AND PlannedEndDate <= @today) OR (PlannedEndDate IS NULL AND IsEvergreen = 0 AND ContinuesUntilReplaced = 0 AND EndDate < @today))
             """, new { today = todayDate }, tx)).ToList();
         foreach (var e in ending)
         {

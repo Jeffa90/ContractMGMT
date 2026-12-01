@@ -160,7 +160,13 @@ export function ContractsPage() {
             </Button>
           )}
         </div>
-        <ExcelButtons kind="contracts" canImport={person.roles.admin} invalidate={[['contracts'], ['suppliers'], ['contract']]} />
+        <ExcelButtons
+          kind="contracts"
+          canImport={person.roles.admin}
+          invalidate={[['contracts'], ['suppliers'], ['contract']]}
+          // The contracts on screen: this view, search, Home tile and filters (D-146).
+          exportQuery={`view=${view}&q=${encodeURIComponent(q)}${filterQuery}${tile ? `&tile=${encodeURIComponent(tile)}` : ''}`}
+        />
       </div>
 
       {tile && tileLabel && (

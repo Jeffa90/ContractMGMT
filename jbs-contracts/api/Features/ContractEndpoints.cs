@@ -223,32 +223,13 @@ public static class ContractEndpoints
         {
             var (me, refusal) = await ApiResults.RequirePersonAsync(current, db);
             if (refusal is not null) return refusal;
-            var where = new List<string> { ContractAccess.VisibleSql("k") };
-            switch (view)
-            {
-                case "mine": where.Add("(k.OwnerId = @meId OR k.BackupOwnerId = @meId) AND k.Stage NOT IN (N'Withdrawn', N'Archived')"); break;
-                case "drafts": where.Add("k.Stage = N'Draft'"); break;
-                case "legal": where.Add("k.Stage = N'LegalReview'"); break;
-                case "approval": where.Add("k.Stage = N'Approval'"); break;
-                case "closed": where.Add("k.Stage IN (N'Ended', N'Archived', N'Withdrawn')"); break;
-                default: where.Add("k.Stage NOT IN (N'Withdrawn', N'Archived')"); break;
-            }
-            var search = (q ?? "").Trim();
-            if (search.Length > 0)
-                where.Add("(k.Reference LIKE @like OR k.Title LIKE @like OR s.Name LIKE @like OR k.SapOutlineAgreement LIKE @like OR s.VendorNumber LIKE @like OR k.LegacyReference LIKE @like)");
             await using var c = await db.OpenAsync();
             var definitions = await Fields.LoadAsync(c);
-            var parameters = ContractAccess.Params(me!, new { like = $"%{EscapeLike(search)}%", today = HomeEndpoints.Today(clock) });
-            // A Home tile's contracts (tile=...), only for a tile this person has.
-            if (HomeEndpoints.TileSql(tile, me!) is { } tileSql) where.Add($"({tileSql})");
-            // Filters: f.{field key}={value}, for the fields an admin made filterable.
-            where.AddRange(Fields.FilterSql(definitions,
-                request.Query.Where(x => x.Key.StartsWith("f.", StringComparison.Ordinal)).Select(x => KeyValuePair.Create(x.Key[2..], x.Value.ToString())), parameters));
-            var rows = await c.QueryAsync<ContractRow>($"{SelectContract} WHERE {string.Join(" AND ", where)} ORDER BY k.UpdatedUtc DESC", parameters);
-            var list = rows.ToList();
+            var list = await QueryListAsync(c, null, me!, request.Query, HomeEndpoints.Today(clock), definitions);
             var values = await Fields.ReadAsync(c, null, list.Select(r => r.Id), definitions, f => f.ShowInList && !f.IsHidden);
             return Results.Ok(list.Select(r => ListView(r, values[r.Id].ToDictionary(v => v.Key, v => v.Value.Display))));
         });
+
 
         contracts.MapGet("/{id:int}", async (int id, CurrentUser current, Db db, TimeProvider clock) =>
         {
@@ -479,6 +460,36 @@ public static class ContractEndpoints
 
     public static async Task<ContractRow?> LoadByReferenceAsync(SqlConnection c, SqlTransaction tx, string reference) =>
         await c.QuerySingleOrDefaultAsync<ContractRow>($"{SelectContract} WHERE k.Reference = @reference", new { reference }, tx);
+
+    /// <summary>
+    /// The Contracts list as the page shows it: view (mine, drafts, legal, approval, closed, or all), search (q), a Home tile and the
+    /// filters (f.{field}). Used by the page and by Export to Excel, so an export holds exactly the contracts on screen (D-146).
+    /// </summary>
+    internal static async Task<List<ContractRow>> QueryListAsync(SqlConnection c, SqlTransaction? tx, Person me, IQueryCollection query, DateTime today,
+        List<FieldRow> definitions)
+    {
+        string? view = query["view"], q = query["q"], tile = query["tile"];
+        var where = new List<string> { ContractAccess.VisibleSql("k") };
+        switch (view)
+        {
+            case "mine": where.Add("(k.OwnerId = @meId OR k.BackupOwnerId = @meId) AND k.Stage NOT IN (N'Withdrawn', N'Archived')"); break;
+            case "drafts": where.Add("k.Stage = N'Draft'"); break;
+            case "legal": where.Add("k.Stage = N'LegalReview'"); break;
+            case "approval": where.Add("k.Stage = N'Approval'"); break;
+            case "closed": where.Add("k.Stage IN (N'Ended', N'Archived', N'Withdrawn')"); break;
+            default: where.Add("k.Stage NOT IN (N'Withdrawn', N'Archived')"); break;
+        }
+        var search = (q ?? "").Trim();
+        if (search.Length > 0)
+            where.Add("(k.Reference LIKE @like OR k.Title LIKE @like OR s.Name LIKE @like OR k.SapOutlineAgreement LIKE @like OR s.VendorNumber LIKE @like OR k.LegacyReference LIKE @like)");
+        var parameters = ContractAccess.Params(me, new { like = $"%{EscapeLike(search)}%", today });
+        // A Home tile's contracts (tile=...), only for a tile this person has.
+        if (HomeEndpoints.TileSql(tile, me) is { } tileSql) where.Add($"({tileSql})");
+        // Filters: f.{field key}={value}, for the fields an admin made filterable.
+        where.AddRange(Fields.FilterSql(definitions,
+            query.Where(x => x.Key.StartsWith("f.", StringComparison.Ordinal)).Select(x => KeyValuePair.Create(x.Key[2..], x.Value.ToString())), parameters));
+        return (await c.QueryAsync<ContractRow>($"{SelectContract} WHERE {string.Join(" AND ", where)} ORDER BY k.UpdatedUtc DESC", parameters, tx)).ToList();
+    }
 
     public static async Task<IEnumerable<ContractRow>> ListVisibleAsync(SqlConnection c, SqlTransaction tx, Person me) =>
         await c.QueryAsync<ContractRow>($"{SelectContract} WHERE {ContractAccess.VisibleSql("k")} ORDER BY k.Reference", ContractAccess.Params(me), tx);

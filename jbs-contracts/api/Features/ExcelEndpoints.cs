@@ -29,8 +29,9 @@ public static class ExcelEndpoints
     /// <param name="ExtraColumns">For an export: the added-field columns actually written, so each row's values line up with them.</param>
     /// <param name="UnlockReason">D-145: an admin correcting locked contracts from the sheet as an emergency unlock (contracts only), with
     /// this reason; null otherwise. The preview may run without a reason yet; the import needs one.</param>
+    /// <param name="Query">For an export: the page's view, search, tile and filters, so it holds what's on screen (D-146). Null: everything.</param>
     private sealed record Ctx(SqlConnection C, SqlTransaction Tx, Person Me, AuditLog Audit, AppSettings Settings, IReadOnlyList<Excel.Column>? ExtraColumns = null,
-        bool Unlock = false, string? UnlockReason = null);
+        bool Unlock = false, string? UnlockReason = null, IQueryCollection? Query = null, DateTime Today = default);
 
     private sealed record Kind(
         string Name, string Label, string Sheet, Excel.Column[] Columns, string[] Required, string[] ExportOnly,
@@ -44,7 +45,7 @@ public static class ExcelEndpoints
 
     public static void MapExcelEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/excel/{kind}", async (string kind, CurrentUser current, Db db, AuditLog audit, AppSettings settings, TimeProvider clock) =>
+        app.MapGet("/api/excel/{kind}", async (string kind, HttpRequest request, CurrentUser current, Db db, AuditLog audit, AppSettings settings, TimeProvider clock) =>
         {
             var (me, refusal) = await ApiResults.RequirePersonAsync(current, db);
             if (refusal is not null) return refusal;
@@ -54,7 +55,7 @@ public static class ExcelEndpoints
             await using var tx = c.BeginTransaction();
             // The added-field columns are read once, and each row is filled to match them (an admin may change fields meanwhile).
             var extra = k.ExtraColumns is null ? [] : await k.ExtraColumns(c, tx);
-            var rows = await k.Export(new Ctx(c, tx, me!, audit, settings, extra));
+            var rows = await k.Export(new Ctx(c, tx, me!, audit, settings, extra, Query: request.Query.ContainsKey("view") ? request.Query : null, Today: HomeEndpoints.Today(clock)));
             // Columns to fill in, then any added contract fields, then columns that are for information only (not imported).
             var columns = k.Columns.Concat(extra)
                 .Concat(k.ExportOnly.Select(h => new Excel.Column(h, "For information only. Changes here aren't imported.", 16))).ToList();
@@ -704,7 +705,10 @@ public static class ExcelEndpoints
         me => true, me => me.IsAdmin, "Only admins can import contracts. You can still export them.",
         async x =>
         {
-            var rows = (await ContractEndpoints.ListVisibleAsync(x.C, x.Tx, x.Me)).Where(r => r.Stage != "Withdrawn").ToList();
+            // From the Contracts page: the contracts on screen (its view, search and filters, D-146). Otherwise every one but withdrawn.
+            var rows = x.Query is not null
+                ? (await ContractEndpoints.QueryListAsync(x.C, x.Tx, x.Me, x.Query, x.Today, await Fields.LoadAsync(x.C, x.Tx))).OrderBy(r => r.Reference).ToList()
+                : (await ContractEndpoints.ListVisibleAsync(x.C, x.Tx, x.Me)).Where(r => r.Stage != "Withdrawn").ToList();
             var people = (await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person", transaction: x.Tx)).ToDictionary(p => p.Id);
             var byHeader = Fields.ExcelFields(await Fields.LoadAsync(x.C, x.Tx), ContractHeaders()).ToDictionary(a => a.Header);
             var added = (x.ExtraColumns ?? []).Select(col => byHeader.GetValueOrDefault(col.Header)).ToList(); // null: that field changed meanwhile (blank cells)

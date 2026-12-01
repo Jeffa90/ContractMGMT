@@ -92,7 +92,8 @@ const topics = {
         <p>The <strong>Key date</strong> is the notice deadline if there is one, otherwise the end date. It turns amber within 30 days and red once it has passed.</p>
         <p>Contracts marked Confidential only show for their owner and backup, Legal, approvers, admins and auditors.</p>
         <p>
-          <strong>Excel</strong>: <strong>Export to Excel</strong> downloads the list. To add or change many at once, an admin changes or adds rows in that file
+          <strong>Excel</strong>: <strong>Export to Excel</strong> downloads the contracts on screen: the tab you're on (My contracts, All and so on), your
+          search and your filters. To add or change many at once, an admin changes or adds rows in that file
           and uses <strong>Import from Excel</strong> (admins only). You'll see what will be added, changed or not imported (and why) before anything changes.
           Nothing is deleted, and blank cells leave what's there.
         </p>

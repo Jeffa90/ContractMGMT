@@ -61,11 +61,18 @@ const actionStyle = {
 }
 
 /** Export and Import buttons. With noun (for example "contacts"), they say Export contacts and Import contacts. */
-export function ExcelButtons({ kind, canImport, invalidate, noun }: { kind: ExcelKind; canImport: boolean; invalidate: string[][]; noun?: string }) {
+export function ExcelButtons({ kind, canImport, invalidate, noun, exportQuery }: {
+  kind: ExcelKind
+  canImport: boolean
+  invalidate: string[][]
+  noun?: string
+  /** The page's view, search and filters, so the export holds what's on screen (D-146). */
+  exportQuery?: string
+}) {
   const [open, setOpen] = useState(false)
   return (
     <div className="flex flex-wrap gap-1">
-      <a href={`/api/excel/${kind}`} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-4 font-medium hover:bg-muted">
+      <a href={`/api/excel/${kind}${exportQuery ? `?${exportQuery}` : ''}`} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-4 font-medium hover:bg-muted">
         <FileDown aria-hidden className="size-5" /> {noun ? `Export ${noun}` : 'Export to Excel'}
       </a>
       {canImport && (

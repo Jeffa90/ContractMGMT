@@ -66,6 +66,12 @@ jbs-contracts/
   database/          01_schema.sql, 02_..., run in order, never edited once applied
 ```
 
+## Working with Jeff
+
+Read `jbs-contracts/docs/working-with-claude.md` first: how Jeff likes to work (plain words, a recommendation not a survey, ask when it's
+his decision, build all the way once agreed, say what to try on QA), how changes flow (push to `main`, QA deploys itself, Production
+only when he asks), setting up a machine with the scripts in `jbs-contracts/tools/dev`, the things that bite, and what's open.
+
 ## Definition of done (every slice and every screen change)
 
 1. Works on QA: deployed by the pipeline and tried at the QA address, not just on a laptop.

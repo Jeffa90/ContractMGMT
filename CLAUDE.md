@@ -2,6 +2,8 @@
 
 This repository is **JBS Contracts**, the contracts app for JBS Australia. The whole app is in `jbs-contracts/`; work there follows `jbs-contracts/CLAUDE.md` and its docs (product spec, design system, decisions). The old Enterprise Contract Platform was removed on 29 Nov 2026 (decision D-134); it is in git history under the tag `legacy-ecp-final`.
 
+Picking this up in a new session? Read `jbs-contracts/docs/working-with-claude.md` (handover: how Jeff works, the release flow, machine set-up, what's open).
+
 ## Security and working rules (everywhere)
 - Never commit or log secrets, credentials or live confidential data. The repository is public: demo and test data are fictional, and JBS's licensed font files are never committed.
 - Enforce role, Confidential, stage, whose-turn and lock rules on the server. Effective contracts change only through an approved Variation or an audited emergency unlock.

@@ -481,11 +481,18 @@ const topics = {
     body: (
       <>
         <p>
-          Reports are for admins, auditors and people with the <strong>Reports</strong> tick on People. With the tick you see the Register, Pipeline,
-          Approvals and By supplier for the contracts you may see; the Audit trail and Download everything stay with admins and auditors. Each one can be downloaded to Excel.
+          Reports are for admins, auditors and people with the <strong>Reports</strong> tick on People (give the Group Head the tick too). With the tick you
+          see the Overview, Register, Pipeline, Approvals and By supplier for the contracts you may see; the Audit trail and Download everything stay with admins and auditors. Each one can be downloaded to Excel.
           Confidential contracts are included (for those allowed to see them) and marked.
         </p>
         <ul>
+          <li>
+            <strong>Overview</strong>: the whole picture on one page, for the Group Head and executives. Effective contracts and their value; what's coming
+            up in 90 days and what's overdue (as on Renewals), with the value at stake; how contracts renew; a table <strong>by owner</strong> (click a name
+            to see their contracts); category families and the top 10 suppliers by value; what's on the way and for how long; the last 12 months; gaps in
+            the data; and emergency unlocks, Variations and undone approvals in the last 30 days. Values are in AUD; contracts with no value are counted but
+            not in the totals. <strong>Print or save as PDF</strong> for a monthly pack.
+          </li>
           <li>
             <strong>Register</strong>: every Effective contract. Choose whether to include ended and archived ones. <strong>Columns</strong> lets you tick
             which fields to show, including the added ones; your choice is kept for next time and the printout uses it too. <strong>Filters</strong> narrow it

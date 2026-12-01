@@ -82,6 +82,7 @@ app.MapHomeEndpoints();
 app.MapDemoDataEndpoints();
 app.MapTryAsEndpoints();
 app.MapReportEndpoints();
+app.MapOverviewEndpoints();
 app.MapTeamEndpoints();
 app.MapFullExportEndpoints();
 app.MapSupplierPageEndpoints();

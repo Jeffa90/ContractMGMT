@@ -358,6 +358,7 @@ The new app replaces the old one on QA from slice 0. QA has no real data (confir
 | 9s | Welcome emails held back while loading (D-142) | On People, untick Email people when they're added, add someone and see Not emailed yet; click Send all now | Built and tested (168 API, 16 unit, 177 browser tests); on QA once deployed |
 | 9t | Default Legal person (D-143) | On People, choose who Sent to Legal goes to; as an owner, Send to Legal shows Goes to with that person and you can pick another | Built and tested (169 API, 16 unit, 177 browser tests); on QA once deployed |
 | 9u | Bulk corrections to locked contracts from Excel (D-145) | As admin: export Contracts, set Continues until replaced to Yes on some Effective rows, import with Correct locked contracts as an emergency unlock ticked and a reason; check each contract's Activity | Built and tested (171 API, 16 unit, 177 browser tests); on QA once deployed |
+| 9v | Reports, Overview (D-147); Contracts export follows the screen (D-146) | Open Reports: the Overview shows the headline tiles, renewals ahead, by owner (click a name), suppliers, pipeline, last 12 months, data quality and control; Print or save as PDF | Built and tested (173 API, 16 unit, 177 browser tests); on QA once deployed |
 
 Help ("?") ships with each screen, not as a slice of its own. The **help centre** (D-89) adds step-by-step guides with short silent videos; when a screen changes, update its guide and re-record its video (web/help-videos/record.cjs).
 

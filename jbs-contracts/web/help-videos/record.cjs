@@ -442,7 +442,7 @@ const videos = {
     }),
 
   register: (b) =>
-    record(b, 'register', { start: '/reports' }, async (s) => {
+    record(b, 'register', { start: '/reports?tab=register' }, async (s) => {
       const p = s.page
       await s.step(1)
       await s.point(p.locator('main table'), 1400)

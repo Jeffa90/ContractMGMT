@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { ContractFilters } from "@/components/ContractFilters";
 import { Dialog } from "@/components/Dialog";
 import { PageHeader } from "@/components/Help";
+import { OverviewReport } from "@/components/Overview";
 import {
   Alert,
   Badge,
@@ -40,6 +41,7 @@ import { useMe } from "@/lib/me";
 import { help } from "@/help";
 
 const tabs = [
+  { value: "overview", label: "Overview" },
   { value: "register", label: "Register" },
   { value: "pipeline", label: "Pipeline" },
   { value: "approvals", label: "Approvals" },
@@ -1176,7 +1178,7 @@ export function ReportsPage() {
   const [tab, setTab] = useParam<Tab>(
     "tab",
     tabs.map((t) => t.value),
-    "register",
+    "overview",
   );
   // Admins and auditors see everything; the Reports tick (D-110) gives the register, pipeline and approvals.
   const full = person.roles.admin || person.roles.auditor;
@@ -1196,7 +1198,7 @@ export function ReportsPage() {
       <div className="print:hidden">
         <PageHeader
           title="Reports"
-          description="The register, what's on the way, approvals, contracts by supplier and the audit trail. Download any of them to Excel."
+          description="The whole picture at a glance, then the register, what's on the way, approvals, contracts by supplier and the audit trail. Download any list to Excel."
           help={help.reports}
         />
       </div>
@@ -1208,6 +1210,7 @@ export function ReportsPage() {
           options={shown}
         />
       </div>
+      {tab === "overview" && <OverviewReport />}
       {tab === "register" && <RegisterReport />}
       {tab === "pipeline" && <PipelineReport />}
       {tab === "approvals" && <ApprovalsReport />}

@@ -92,6 +92,14 @@ export function ContractsPage() {
 
   // From a Home tile: just that tile's contracts.
   const tile = params.get('tile')
+  // One owner's contracts, from the Overview's table by owner (D-147).
+  const owner = params.get('owner')
+  const clearOwner = () =>
+    setParams((p) => {
+      const n = new URLSearchParams(p)
+      n.delete('owner')
+      return n
+    })
   const home = useQuery({ queryKey: ['home'], queryFn: () => api.get<HomeData>('/api/home'), enabled: tile !== null })
   const tileLabel = home.data?.tiles.find((t) => t.key === tile)?.label
   const clearTile = () =>
@@ -102,8 +110,8 @@ export function ContractsPage() {
     })
 
   const contracts = useQuery({
-    queryKey: ['contracts', view, q, filterQuery, tile],
-    queryFn: () => api.get<ContractListItem[]>(`/api/contracts?view=${view}&q=${encodeURIComponent(q)}${filterQuery}${tile ? `&tile=${encodeURIComponent(tile)}` : ''}`),
+    queryKey: ['contracts', view, q, filterQuery, tile, owner],
+    queryFn: () => api.get<ContractListItem[]>(`/api/contracts?view=${view}&q=${encodeURIComponent(q)}${filterQuery}${tile ? `&tile=${encodeURIComponent(tile)}` : ''}${owner ? `&owner=${encodeURIComponent(owner)}` : ''}`),
     placeholderData: (previous) => previous,
   })
   const rows = contracts.data ?? []
@@ -165,7 +173,7 @@ export function ContractsPage() {
           canImport={person.roles.admin}
           invalidate={[['contracts'], ['suppliers'], ['contract']]}
           // The contracts on screen: this view, search, Home tile and filters (D-146).
-          exportQuery={`view=${view}&q=${encodeURIComponent(q)}${filterQuery}${tile ? `&tile=${encodeURIComponent(tile)}` : ''}`}
+          exportQuery={`view=${view}&q=${encodeURIComponent(q)}${filterQuery}${tile ? `&tile=${encodeURIComponent(tile)}` : ''}${owner ? `&owner=${encodeURIComponent(owner)}` : ''}`}
         />
       </div>
 
@@ -179,6 +187,19 @@ export function ContractsPage() {
             </button>
           </span>
           <span className="text-muted-foreground">from your Home</span>
+        </div>
+      )}
+
+      {owner && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Showing</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft py-1 pr-1 pl-3 font-medium text-primary-soft-foreground">
+            {rows[0]?.ownerName ?? 'One owner'}'s contracts
+            <button type="button" onClick={clearOwner} aria-label="Show everyone's contracts" className="inline-flex size-7 items-center justify-center rounded-full hover:bg-card">
+              <X aria-hidden className="size-4" />
+            </button>
+          </span>
+          <span className="text-muted-foreground">from the Overview</span>
         </div>
       )}
 

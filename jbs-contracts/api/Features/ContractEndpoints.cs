@@ -485,6 +485,12 @@ public static class ContractEndpoints
         var parameters = ContractAccess.Params(me, new { like = $"%{EscapeLike(search)}%", today });
         // A Home tile's contracts (tile=...), only for a tile this person has.
         if (HomeEndpoints.TileSql(tile, me) is { } tileSql) where.Add($"({tileSql})");
+        // One owner's contracts (owner=id), from the Overview's table by owner (D-147).
+        if (int.TryParse(query["owner"], NumberStyles.None, CultureInfo.InvariantCulture, out var ownerId))
+        {
+            where.Add("k.OwnerId = @ownerId");
+            parameters.Add("ownerId", ownerId);
+        }
         // Filters: f.{field key}={value}, for the fields an admin made filterable.
         where.AddRange(Fields.FilterSql(definitions,
             query.Where(x => x.Key.StartsWith("f.", StringComparison.Ordinal)).Select(x => KeyValuePair.Create(x.Key[2..], x.Value.ToString())), parameters));

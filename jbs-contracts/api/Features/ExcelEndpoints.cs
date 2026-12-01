@@ -27,7 +27,10 @@ public static class ExcelEndpoints
     }
 
     /// <param name="ExtraColumns">For an export: the added-field columns actually written, so each row's values line up with them.</param>
-    private sealed record Ctx(SqlConnection C, SqlTransaction Tx, Person Me, AuditLog Audit, AppSettings Settings, IReadOnlyList<Excel.Column>? ExtraColumns = null);
+    /// <param name="UnlockReason">D-145: an admin correcting locked contracts from the sheet as an emergency unlock (contracts only), with
+    /// this reason; null otherwise. The preview may run without a reason yet; the import needs one.</param>
+    private sealed record Ctx(SqlConnection C, SqlTransaction Tx, Person Me, AuditLog Audit, AppSettings Settings, IReadOnlyList<Excel.Column>? ExtraColumns = null,
+        bool Unlock = false, string? UnlockReason = null);
 
     private sealed record Kind(
         string Name, string Label, string Sheet, Excel.Column[] Columns, string[] Required, string[] ExportOnly,
@@ -77,7 +80,15 @@ public static class ExcelEndpoints
         if (!Kinds.TryGetValue(kind, out var k)) return ApiResults.NotFound("That isn't something that can be imported.");
         if (!k.CanImport(me!)) return ApiResults.NotAllowed(k.Refusal);
         if (!request.HasFormContentType) return ApiResults.Invalid("Choose an Excel file.", new() { ["file"] = "Choose an Excel file (.xlsx)." });
-        var file = (await request.ReadFormAsync()).Files.GetFile("file");
+        var form = await request.ReadFormAsync();
+        var file = form.Files.GetFile("file");
+        // D-145: correct locked contracts as an emergency unlock (admins, contracts sheet only).
+        var unlock = kind == "contracts" && string.Equals(form["unlock"], "true", StringComparison.OrdinalIgnoreCase);
+        var unlockReason = Clean(form["unlockReason"].ToString());
+        if (unlock && !me!.IsAdmin) return ApiResults.NotAllowed("Only admins can correct locked contracts as an emergency unlock.");
+        if (unlock && unlockReason is { Length: > 1000 }) return ApiResults.Invalid("Keep the reason under 1,000 characters.", new() { ["unlockReason"] = "Keep it under 1,000 characters." });
+        if (unlock && apply && unlockReason is null)
+            return ApiResults.Invalid("Say why the locked contracts are being corrected.", new() { ["unlockReason"] = "Say why, for example \"Medius import: these renew month to month\"." });
         if (file is null || file.Length == 0) return ApiResults.Invalid("Choose an Excel file.", new() { ["file"] = "Choose an Excel file (.xlsx)." });
         if (file.Length > Excel.MaxBytes) return ApiResults.Invalid("That file is too big.", new() { ["file"] = "Excel files can be up to 5 MB. Split it into smaller files." });
         if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
@@ -95,7 +106,7 @@ public static class ExcelEndpoints
         // Only the import takes the app-wide write turn; the preview changes nothing (it's rolled back), so others can keep saving
         // while a big sheet is checked.
         await using var tx = apply ? await Db.BeginWriteAsync(c) : c.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
-        var ctx = new Ctx(c, tx, me!, audit, settings);
+        var ctx = new Ctx(c, tx, me!, audit, settings, Unlock: unlock, UnlockReason: unlockReason);
         var plan = await k.Plan(ctx, rows);
         var counts = new
         {
@@ -785,13 +796,17 @@ public static class ExcelEndpoints
 
                 ContractRow? before = null;
                 string? onlyDrafts = null; // set when the contract has moved past Draft: an unchanged row is fine, a change is refused
+                var asUnlock = false;      // D-145: a locked contract an admin corrects as an emergency unlock
                 if (reference is not null)
                 {
                     before = await ContractEndpoints.LoadByReferenceAsync(x.C, x.Tx, reference);
                     if (before is null || !ContractAccess.CanSee(x.Me, before.IsConfidential, before.OwnerId, before.BackupOwnerId))
                     { r.Refuse($"Reference: there's no contract {reference}. Leave Reference blank to add a new contract."); continue; }
-                    if (!ContractAccess.CanEdit(x.Me, before))
-                        onlyDrafts = $"{before.Reference} is in {ContractEndpoints.StageNames[before.Stage]}, so it can't be changed by import now.";
+                    var lockedForAdmin = x.Me.IsAdmin && before.Stage is ("Effective" or "Ended") && before.UnlockId is null;
+                    if (lockedForAdmin && x.Unlock) asUnlock = true;
+                    else if (!ContractAccess.CanEdit(x.Me, before))
+                        onlyDrafts = $"{before.Reference} is in {ContractEndpoints.StageNames[before.Stage]}, so it can't be changed by import now."
+                            + (lockedForAdmin ? " To correct it, tick Correct locked contracts as an emergency unlock." : "");
                     r.Label = $"{before.Reference} {before.Title}";
                 }
 
@@ -830,6 +845,9 @@ public static class ExcelEndpoints
                 var said = row.YesNo("Renews automatically", out p); if (p is not null) problems.Add(p);
                 var autoRenews = said ?? (!evergreen && (before?.AutoRenews ?? false)); // Evergreen without a Yes here stops it renewing
                 var continuesSaid = row.YesNo("Continues until replaced", out p); if (p is not null) problems.Add(p);
+                // Switched to Continues until replaced while Renews automatically still says what it said: it stops renewing (D-145), so
+                // only one column needs changing.
+                if (continuesSaid == true && before is { ContinuesUntilReplaced: false } && (said is null || said == before.AutoRenews)) autoRenews = false;
                 var continues = continuesSaid ?? (!evergreen && !autoRenews && (before?.ContinuesUntilReplaced ?? false)); // Evergreen or renewing stops it
                 var term = row.WholeNumber("Renewal term (months)", out p) ?? before?.RenewalTermMonths; if (p is not null) problems.Add(p);
                 var notice = row.WholeNumber("Notice period (days)", out p) ?? before?.NoticePeriodDays; if (p is not null) problems.Add(p);
@@ -875,9 +893,10 @@ public static class ExcelEndpoints
                     if (changed.Count == 0) { r.Action = "same"; continue; }
                     if (onlyDrafts is not null) { r.Refuse($"{onlyDrafts} This row would change: {string.Join(", ", changed)}."); continue; }
                     r.Action = "update";
-                    r.Notes.Add($"Change: {string.Join(", ", changed)}." + (addSupplier is not null ? $" Also adds the supplier {addSupplier}." : ""));
+                    r.Notes.Add($"Change: {string.Join(", ", changed)}." + (addSupplier is not null ? $" Also adds the supplier {addSupplier}." : "")
+                        + (asUnlock ? " As an emergency unlock." : ""));
                 }
-                var (b, bodyCopy, supplierToAdd) = (before, body, addSupplier);
+                var (b, bodyCopy, supplierToAdd, unlockIt) = (before, body, addSupplier, asUnlock);
                 r.Apply = async () =>
                 {
                     var final = bodyCopy;
@@ -898,11 +917,27 @@ public static class ExcelEndpoints
                     }
                     else
                     {
+                        // D-145: a locked contract corrected from the sheet: an emergency unlock opened for this change and closed straight after,
+                        // with the reason, so it reads exactly like an unlock done on screen.
+                        int? unlockId = null;
+                        if (unlockIt)
+                        {
+                            unlockId = await x.C.ExecuteScalarAsync<int>(
+                                "INSERT INTO contracts.Unlock (ContractId, ById, Reason, ExpiresUtc) OUTPUT INSERTED.Id VALUES (@id, @me, @reason, DATEADD(MINUTE, 5, SYSUTCDATETIME()))",
+                                new { id = b.Id, me = x.Me.Id, reason = x.UnlockReason }, x.Tx);
+                            await x.Audit.WriteAsync(x.C, x.Tx, x.Me.AsActor(), "contract.unlocked", "Contract", b.Id,
+                                $"{x.Me.Name} unlocked {b.Reference} to correct it from Excel: \"{x.UnlockReason}\".", new { reason = x.UnlockReason, fromExcel = true }, contractId: b.Id);
+                        }
                         var current = await ContractEndpoints.LoadForUpdateAsync(x.C, x.Tx, b.Id);
                         // During an emergency unlock every change carries the unlock and its reason (D-79), as on the form.
                         var via = ContractAccess.IsUnlockedFor(x.Me, current!) ? $"{Via} (emergency unlock by {current!.UnlockByName}: {current.UnlockReason})" : Via;
                         var (errs, _) = await ContractEndpoints.UpdateDraftAsync(x.C, x.Tx, x.Audit, x.Me, current!, final, via);
                         if (errs is not null) throw new InvalidOperationException($"Row {r.Row} failed on import after passing the preview: {string.Join("; ", errs.Values)}");
+                        if (unlockId is not null)
+                        {
+                            await x.C.ExecuteAsync("UPDATE contracts.Unlock SET ClosedUtc = SYSUTCDATETIME(), ClosedById = @me WHERE Id = @unlockId", new { me = x.Me.Id, unlockId }, x.Tx);
+                            await x.Audit.WriteAsync(x.C, x.Tx, x.Me.AsActor(), "contract.relocked", "Contract", b.Id, $"{x.Me.Name} locked {b.Reference} again.", new { unlock = unlockId }, contractId: b.Id);
+                        }
                     }
                 };
             }

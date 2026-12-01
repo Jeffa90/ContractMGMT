@@ -97,6 +97,12 @@ const topics = {
           Nothing is deleted, and blank cells leave what's there.
         </p>
         <p>
+          <strong>Correcting locked contracts</strong>: Effective and Ended contracts can't be changed by import, unless an admin ticks{' '}
+          <strong>Correct locked contracts as an emergency unlock</strong> in the import and says why. Each one is then unlocked for the change and locked
+          again straight after, and the reason shows in its Activity. For example, to make contracts that carry on after their end date stop asking for a
+          renewal decision, set <strong>Continues until replaced</strong> to Yes (Renews automatically turns off by itself).
+        </p>
+        <p>
           A contract can have several business units, sites, entities and functions. In Excel they share one cell, separated by semicolons (for example
           Dinmore; Riverina). A blank cell leaves them as they are. <strong>Category</strong> is written as Family &gt; Category &gt; Subcategory (just
           Category &gt; Subcategory, or a name found only once, also works), and <strong>Other categories</strong> share one cell, separated by semicolons.

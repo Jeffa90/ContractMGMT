@@ -35,7 +35,7 @@ public static class HomeEndpoints
             $"k.Stage = N'Signing' AND {Mine} AND NOT {LatestSentBack}"),
         new("no-decision", "turn", "No renewal decision", "Notice deadline or end date within 90 days, and no decision yet", p => p.IsContractOwner,
             $"""
-            k.Stage = N'Effective' AND {Mine} AND k.RenewalDecision IS NULL
+            k.Stage = N'Effective' AND {Mine} AND k.RenewalDecision IS NULL AND NOT {RenewalEndpoints.RollsOnSql}
             AND ((k.NoticePeriodDays IS NOT NULL AND {NoticeDeadline} <= DATEADD(DAY, 90, @today))
                  OR (k.NoticePeriodDays IS NULL AND k.IsEvergreen = 0 AND k.EndDate <= DATEADD(DAY, 90, @today)))
             """),
@@ -123,7 +123,7 @@ public static class HomeEndpoints
                     -- Its end date has passed, it's still Effective and nobody decided anything (unless it continues until replaced, D-121).
                     SELECT N'Ended' AS Kind, k.Id, k.Reference, k.Title, s.Name AS SupplierName, k.EndDate AS Deadline FROM contracts.Contract k LEFT JOIN contracts.Supplier s ON s.Id = k.SupplierId
                     WHERE {ContractAccess.VisibleSql("k")} AND k.Stage = N'Effective' AND {Mine} AND k.RenewalDecision IS NULL AND k.IsEvergreen = 0 AND k.EndDate < @today
-                      AND k.ContinuesUntilReplaced = 0
+                      AND k.ContinuesUntilReplaced = 0 AND NOT {RenewalEndpoints.RollsOnSql} -- rolls on monthly (D-140): the morning moves its end date on
                     ORDER BY Deadline
                     """, parameters)).ToList()
                 : [];

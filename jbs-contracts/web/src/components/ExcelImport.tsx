@@ -5,9 +5,11 @@ import { CheckCircle2, CircleDashed, FileDown, FileSpreadsheet, FileUp, PencilLi
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError, failedRequest } from '@/lib/api'
+import { useMe } from '@/lib/me'
 import { Dialog } from './Dialog'
 import { DropZone } from './DropZone'
-import { Alert, Badge, Button, Segmented } from './ui'
+import { Textarea } from './form'
+import { Alert, Badge, Button, Checkbox, Field, Segmented } from './ui'
 
 export type ExcelKind = 'people' | 'lists' | 'suppliers' | 'contacts' | 'contracts'
 
@@ -30,9 +32,16 @@ const what: Record<ExcelKind, { plural: string; tip: string }> = {
   contracts: { plural: 'contracts', tip: 'Leave Reference blank to add a new draft. Fill it in to update that draft. Suppliers, categories, lists and owners are matched by name.' },
 }
 
-async function send(kind: ExcelKind, step: 'preview' | 'import', file: File): Promise<Result> {
+/** D-145: an admin correcting locked contracts from the contracts sheet as an emergency unlock, with a reason. */
+type Unlock = { unlock: boolean; reason: string }
+
+async function send(kind: ExcelKind, step: 'preview' | 'import', file: File, unlock?: Unlock): Promise<Result> {
   const form = new FormData()
   form.append('file', file)
+  if (unlock?.unlock) {
+    form.append('unlock', 'true')
+    form.append('unlockReason', unlock.reason)
+  }
   let response: Response
   try {
     response = await fetch(`/api/excel/${kind}/${step}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-JBS-Contracts': '1', Accept: 'application/json' }, body: form })
@@ -77,8 +86,14 @@ function ImportDialog({ kind, invalidate, onClose }: { kind: ExcelKind; invalida
   const [show, setShow] = useState<'todo' | 'refused' | 'all'>('todo')
   const label = what[kind]
 
+  const { person } = useMe()
+  // D-145: admins may correct locked (Effective or Ended) contracts from the contracts sheet as an emergency unlock.
+  const canUnlock = kind === 'contracts' && person.roles.admin
+  const [unlock, setUnlock] = useState(false)
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string | undefined>()
   const check = useMutation({
-    mutationFn: (f: File) => send(kind, 'preview', f),
+    mutationFn: ({ f, asUnlock }: { f: File; asUnlock: boolean }) => send(kind, 'preview', f, { unlock: asUnlock, reason: '' }),
     onSuccess: (r) => {
       setPreview(r)
       setError(null)
@@ -90,7 +105,7 @@ function ImportDialog({ kind, invalidate, onClose }: { kind: ExcelKind; invalida
     },
   })
   const apply = useMutation({
-    mutationFn: () => send(kind, 'import', file!),
+    mutationFn: () => send(kind, 'import', file!, { unlock, reason: reason.trim() }),
     onSuccess: (r) => {
       invalidate.forEach((key) => queryClient.invalidateQueries({ queryKey: key }))
       const parts = [r.counts.added && `${r.counts.added} added`, r.counts.updated && `${r.counts.updated} changed`].filter(Boolean).join(', ')
@@ -103,7 +118,7 @@ function ImportDialog({ kind, invalidate, onClose }: { kind: ExcelKind; invalida
   const choose = (f: File | undefined) => {
     if (!f) return
     setFile(f)
-    check.mutate(f)
+    check.mutate({ f, asUnlock: unlock })
   }
   const toDo = preview ? preview.counts.added + preview.counts.updated : 0
   const rows = preview?.rows.filter((r) => (show === 'all' ? true : show === 'refused' ? r.action === 'refused' : r.action === 'add' || r.action === 'update')) ?? []
@@ -117,7 +132,15 @@ function ImportDialog({ kind, invalidate, onClose }: { kind: ExcelKind; invalida
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!preview || toDo === 0} loading={apply.isPending} onClick={() => apply.mutate()}>
+          <Button
+            variant="primary"
+            disabled={!preview || toDo === 0}
+            loading={apply.isPending}
+            onClick={() => {
+              if (unlock && !reason.trim()) return setReasonError('Say why, for example "Medius import: these renew month to month".')
+              apply.mutate()
+            }}
+          >
             {toDo === 0 ? 'Nothing to import' : `Import ${toDo} ${toDo === 1 ? 'row' : 'rows'}`}
           </Button>
         </>
@@ -140,6 +163,35 @@ function ImportDialog({ kind, invalidate, onClose }: { kind: ExcelKind; invalida
           onFile={choose}
           icon={<FileSpreadsheet aria-hidden className="size-5" />}
         />
+        {canUnlock && (
+          <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border p-3">
+            <Checkbox
+              label="Correct locked contracts as an emergency unlock"
+              description="Effective and Ended contracts can't be changed by import otherwise. Each one is unlocked for this change and locked again straight after, and your reason shows in its history."
+              checked={unlock}
+              onChange={(v) => {
+                setUnlock(v)
+                if (file) check.mutate({ f: file, asUnlock: v })
+              }}
+            />
+            {unlock && (
+              <Field label="Why are they being corrected?" required error={reasonError}>
+                {(p) => (
+                  <Textarea
+                    {...p}
+                    value={reason}
+                    onChange={(e) => {
+                      setReason(e.target.value)
+                      setReasonError(undefined)
+                    }}
+                    maxLength={1000}
+                    placeholder="For example: Medius import: these renew month to month."
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        )}
         {error && <Alert tone="danger" title={error} />}
         {preview && (
           <>

@@ -11,6 +11,7 @@ import { uploadDocument, type ContractAction, type ContractDetail, type LegalEnt
 import { formatBytes, formatDate, formatDateTime, timeAgo } from '@/lib/format'
 import { useMe } from '@/lib/me'
 import { Dialog } from './Dialog'
+import { useLegalChoice } from './LegalChoice'
 import { DropZone } from './DropZone'
 import { documentExtensions } from '@/lib/files'
 import { Select, Textarea } from './form'
@@ -207,7 +208,8 @@ export function ProgressPanel({ data, tracker }: { data: ContractDetail; tracker
           data={data}
           onClose={close}
           title="Send to Legal"
-          description={data.legal.legalPersonName ? `It goes back to ${data.legal.legalPersonName}, who gets an email.` : 'Everyone in Legal gets an email; one of them picks it up.'}
+          description={data.legal.legalPersonName ? `It goes back to ${data.legal.legalPersonName}, who gets an email.` : 'Choose who in Legal it goes to.'}
+          chooseLegal={!data.legal.legalPersonName}
           path="send-to-legal"
           noteLabel="Note for Legal"
           notePlaceholder="For example: the supplier accepted a 60-day cap. Their new version is attached."
@@ -279,8 +281,11 @@ function HandOverDialog(props: {
   documentKind: string
   submit: string
   success: string
+  /** Send to Legal while nobody in Legal has it: choose who it goes to (D-143). */
+  chooseLegal?: boolean
 }) {
   const { data, onClose } = props
+  const legal = useLegalChoice(!!props.chooseLegal)
   const [note, setNote] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState<string | undefined>()
@@ -312,7 +317,8 @@ function HandOverDialog(props: {
       }
     }
     const documentVersionIds = files.map((f) => uploaded.current.get(f)!)
-    action.mutate({ path: props.path, body: { note, documentVersionIds }, rowVersion: rowVersion.current, success: props.success }, { onError: (e) => setError(errorText(e, 'note')) })
+    const body = props.chooseLegal ? { note, documentVersionIds, personId: legal.personId } : { note, documentVersionIds }
+    action.mutate({ path: props.path, body, rowVersion: rowVersion.current, success: props.success }, { onError: (e) => setError(errorText(e, 'note')) })
   }
 
   return (
@@ -331,6 +337,7 @@ function HandOverDialog(props: {
       }
     >
       <div className="flex flex-col gap-4">
+        {legal.field}
         <Field label={props.noteLabel} required={props.noteRequired} error={error}>
           {(p) => <Textarea {...p} autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={props.notePlaceholder} maxLength={2000} />}
         </Field>

@@ -6,6 +6,8 @@ using Microsoft.Data.SqlClient;
 namespace JbsContracts.Api.Features;
 
 /// <summary>The body of a contract action: the page's row version plus whatever that action uses.</summary>
+public sealed record SaveDefaultLegal(int? PersonId);
+
 public sealed record LegalAction(string? RowVersion, string? Note = null, int[]? DocumentVersionIds = null, int? PersonId = null, string? Status = null, DateOnly? EffectiveDate = null,
     string? SapOutlineAgreement = null);
 
@@ -148,6 +150,44 @@ public static class LegalEndpoints
     {
         var group = app.MapGroup("/api/contracts/{id:int}");
 
+        // D-143: the default Legal person and everyone in Legal, for the Send to Legal box (anyone signed in) and the admin setting.
+        app.MapGet("/api/settings/default-legal", async (CurrentUser current, Db db) =>
+        {
+            var (_, refusal) = await ApiResults.RequirePersonAsync(current, db);
+            if (refusal is not null) return refusal;
+            await using var c = await db.OpenAsync();
+            var person = await DefaultLegalPersonAsync(c);
+            var legal = await c.QueryAsync<IdName>("SELECT Id, Name FROM contracts.Person WHERE IsActive = 1 AND IsLegal = 1 ORDER BY Name");
+            return Results.Ok(new { personId = person?.Id, legal });
+        });
+
+        app.MapPut("/api/settings/default-legal", async (SaveDefaultLegal body, CurrentUser current, Db db, AuditLog audit) =>
+        {
+            var (me, refusal) = await ListsEndpoints.RequireAdminAsync(current, db);
+            if (refusal is not null) return refusal;
+            await using var c = await db.OpenAsync();
+            await using var tx = await Db.BeginWriteAsync(c);
+            Person? person = null;
+            if (body.PersonId is { } pid && (person = await LegalPersonAsync(c, tx, pid)) is null)
+                return ApiResults.Invalid("Choose someone in Legal, or Anyone in Legal.", new() { ["personId"] = "Choose someone in Legal, or Anyone in Legal." });
+            var before = await DefaultLegalPersonAsync(c, tx);
+            if (before?.Id != person?.Id)
+            {
+                await c.ExecuteAsync("""
+                    MERGE contracts.AppSetting AS t USING (SELECT N'DefaultLegalPerson' AS Name) AS s ON t.Name = s.Name
+                    WHEN MATCHED THEN UPDATE SET Value = @value, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                    WHEN NOT MATCHED THEN INSERT (Name, Value, UpdatedById) VALUES (N'DefaultLegalPerson', @value, @me);
+                    """, new { value = person?.Id.ToString() ?? "", me = me!.Id }, tx);
+                await audit.WriteAsync(c, tx, me.AsActor(), "settings.default-legal", "AppSetting", null,
+                    person is null
+                        ? $"{me.Name} set contracts sent to Legal to go to anyone in Legal by default."
+                        : $"{me.Name} set contracts sent to Legal to go to {person.Name} by default (the owner can choose someone else).",
+                    new { before = before?.Id, after = person?.Id });
+                await tx.CommitAsync();
+            }
+            return Results.Ok(new { personId = person?.Id });
+        });
+
         // Draft (needs Legal) or the owner's turn: hand it to Legal.
         group.MapPost("/send-to-legal", (int id, LegalAction body, CurrentUser current, Db db, AuditLog audit, AppSettings settings) =>
             ActAsync(id, body.RowVersion, current, db, async x =>
@@ -165,18 +205,27 @@ public static class LegalEndpoints
                 var docs = await CheckDocumentsAsync(x, body.DocumentVersionIds);
                 if (docs.Problem is not null) return docs.Problem;
 
+                // Nobody in Legal has it yet: to the Legal person the owner chose (D-143), or to anyone in Legal.
+                Person? chosen = null;
+                if (c.LegalPersonId is null && body.PersonId is { } pid)
+                {
+                    chosen = await LegalPersonAsync(x.C, x.Tx, pid);
+                    if (chosen is null) return ApiResults.Invalid("Choose someone in Legal, or Anyone in Legal.", new() { ["personId"] = "Choose someone in Legal, or Anyone in Legal." });
+                }
+                var legalPersonId = chosen?.Id ?? c.LegalPersonId;
                 var status = c.LegalPersonId is null ? "NotStarted" : "Reviewing";
                 await x.C.ExecuteAsync($"""
                     UPDATE contracts.Contract SET Stage = N'LegalReview', {(fromDraft ? "StageSinceUtc = SYSUTCDATETIME()," : "")} WhoseTurn = N'Legal',
-                        TurnSinceUtc = SYSUTCDATETIME(), LegalStatus = @status, LegalNote = NULL, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
+                        TurnSinceUtc = SYSUTCDATETIME(), LegalPersonId = @legalPersonId, LegalStatus = @status, LegalNote = NULL, UpdatedUtc = SYSUTCDATETIME(), UpdatedById = @me
                     WHERE Id = @id
-                    """, new { status, me = x.Me.Id, id }, x.Tx);
-                var number = await AddEntryAsync(x, "SentToLegal", "Legal", c.LegalPersonId, status, note, docs.Ids);
+                    """, new { legalPersonId, status, me = x.Me.Id, id }, x.Tx);
+                var number = await AddEntryAsync(x, "SentToLegal", "Legal", legalPersonId, status, note, docs.Ids);
+                var to = chosen is not null ? $" ({chosen.Name})" : c.LegalPersonName is { } lp && !fromDraft ? $" ({lp})" : "";
                 await audit.WriteAsync(x.C, x.Tx, x.Me.AsActor(), "contract.sent-to-legal", "Contract", id,
-                    $"{x.Me.Name} sent {c.Reference} to Legal" + (c.LegalPersonName is { } lp && !fromDraft ? $" ({lp})" : "") + Quote(note) + Stop(note),
-                    new { note, documents = docs.Ids }, contractId: id);
+                    $"{x.Me.Name} sent {c.Reference} to Legal{to}" + Quote(note) + Stop(note),
+                    new { note, documents = docs.Ids, legalPersonId = chosen?.Id }, contractId: id);
 
-                await EmailLegalAsync(x, number, note, settings);
+                await EmailLegalAsync(x, number, note, settings, chosen);
                 return null;
             }));
 
@@ -403,18 +452,31 @@ public static class LegalEndpoints
     }
 
     /// <summary>To the Legal person who has it, or to everyone in Legal while nobody has picked it up (D-57); never to whoever acted.</summary>
-    internal static async Task EmailLegalAsync(Ctx x, int number, string? note, AppSettings settings)
+    internal static async Task EmailLegalAsync(Ctx x, int number, string? note, AppSettings settings, Person? chosen = null)
     {
         var c = x.Contract;
         var recipients = await x.C.QueryAsync<Person>(
             "SELECT * FROM contracts.Person WHERE IsActive = 1 AND IsLegal = 1 AND (@legalPersonId IS NULL OR Id = @legalPersonId) AND Id <> @me",
-            new { legalPersonId = c.LegalPersonId, me = x.Me.Id }, x.Tx);
+            new { legalPersonId = chosen?.Id ?? c.LegalPersonId, me = x.Me.Id }, x.Tx);
+        var kind = chosen is not null ? "LegalSentToYou" : c.LegalPersonId is null ? "LegalNew" : "LegalReturned";
         foreach (var p in recipients)
             await EmailOutbox.QueueAsync(x.C, x.Tx, "legal-sent", p.Email, p.Name,
-                await EmailWording.RenderAsync(x.C, x.Tx, c.LegalPersonId is null ? "LegalNew" : "LegalReturned",
+                await EmailWording.RenderAsync(x.C, x.Tx, kind,
                     With(With(EmailWording.For(p.Name, c), "Sent by", x.Me.Name), "Note", note), Link(settings, c.Id)),
                 personId: p.Id, contractId: c.Id, dedupeKey: $"legal:{c.Id}:{number}:{p.Id}");
     }
+
+    /// <summary>An active person in Legal, or null.</summary>
+    internal static Task<Person?> LegalPersonAsync(SqlConnection c, SqlTransaction? tx, int id) =>
+        c.QuerySingleOrDefaultAsync<Person>("SELECT * FROM contracts.Person WHERE Id = @id AND IsActive = 1 AND IsLegal = 1", new { id }, tx);
+
+    /// <summary>
+    /// D-143: the Legal person the Send to Legal box suggests when nobody in Legal has it yet, or null for Anyone in Legal. Someone
+    /// no longer in Legal (or switched off) counts as none, so nothing waits on them.
+    /// </summary>
+    internal static async Task<Person?> DefaultLegalPersonAsync(SqlConnection c, SqlTransaction? tx = null) =>
+        int.TryParse(await c.ExecuteScalarAsync<string?>("SELECT Value FROM contracts.AppSetting WHERE Name = N'DefaultLegalPerson'", transaction: tx), out var id)
+            ? await LegalPersonAsync(c, tx, id) : null;
 
     /// <summary>
     /// Someone who leaves Legal (or whose access is switched off) gives back the Legal reviews they had, contracts and Variations, so the

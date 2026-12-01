@@ -11,6 +11,7 @@ import { DropTarget } from '@/components/DropZone'
 import { FieldInput } from '@/components/FieldInput'
 import { Textarea } from '@/components/form'
 import { PageHeader } from '@/components/Help'
+import { useLegalChoice } from '@/components/LegalChoice'
 import { ConversationCard } from '@/components/LegalReview'
 import { Alert, Badge, Button, Card, Checkbox, EmptyState, Field, Skeleton } from '@/components/ui'
 import { errorText, fieldErrors } from '@/lib/actions'
@@ -183,7 +184,7 @@ function Variation({ data }: { data: VariationDetail }) {
       <ConversationCard data={{ conversation: data.conversation } as ContractDetail} recordHref={`/api/contracts/${data.contract.id}/variations/${data.variation.id}/legal-record.zip`} />
 
       {open === 'sendToLegal' && (
-        <NoteDialog data={data} onClose={close} title={v.legalClearedUtc ? 'Send back to Legal' : 'Send to Legal'} label="Note for Legal (optional)" path="send-to-legal" submit="Send to Legal" success="Sent to Legal." required={false} />
+        <NoteDialog data={data} onClose={close} title={v.legalClearedUtc ? 'Send back to Legal' : 'Send to Legal'} label="Note for Legal (optional)" path="send-to-legal" submit="Send to Legal" success="Sent to Legal." required={false} chooseLegal={!v.legalPersonName} />
       )}
       {open === 'sendToOwner' && <NoteDialog data={data} onClose={close} title="Send to owner" label="What's needed" path="legal/send-to-owner" submit="Send to owner" success="Sent to the owner." />}
       {open === 'clear' && <NoteDialog data={data} onClose={close} title="Legal cleared" label="Outcome" path="legal/clear" submit="Clear it" success="Cleared." />}
@@ -374,7 +375,8 @@ function DocumentsCard({ data }: { data: VariationDetail }) {
   )
 }
 
-function NoteDialog(props: { data: VariationDetail; onClose: () => void; title: string; label: string; path: string; submit: string; success: string; required?: boolean; danger?: boolean }) {
+function NoteDialog(props: { data: VariationDetail; onClose: () => void; title: string; label: string; path: string; submit: string; success: string; required?: boolean; danger?: boolean; chooseLegal?: boolean }) {
+  const legal = useLegalChoice(!!props.chooseLegal)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | undefined>()
   const action = useVAction(props.data, props.onClose)
@@ -392,7 +394,7 @@ function NoteDialog(props: { data: VariationDetail; onClose: () => void; title: 
             loading={action.isPending}
             onClick={() => {
               if (required && !note.trim()) return setError('Add a note.')
-              action.mutate({ path: props.path, body: { note }, success: props.success }, { onError: (e) => setError(errorText(e, 'note')) })
+              action.mutate({ path: props.path, body: props.chooseLegal ? { note, personId: legal.personId } : { note }, success: props.success }, { onError: (e) => setError(errorText(e, 'note')) })
             }}
           >
             {props.submit}
@@ -400,9 +402,12 @@ function NoteDialog(props: { data: VariationDetail; onClose: () => void; title: 
         </>
       }
     >
-      <Field label={props.label} required={required} error={error}>
-        {(p) => <Textarea {...p} autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}
-      </Field>
+      <div className="flex flex-col gap-4">
+        {legal.field}
+        <Field label={props.label} required={required} error={error}>
+          {(p) => <Textarea {...p} autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}
+        </Field>
+      </div>
     </Dialog>
   )
 }

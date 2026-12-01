@@ -151,8 +151,8 @@
       "video": true,
       "steps": [
         "Open your draft and click **Send to Legal**.",
-        "Add a note for Legal if it helps, and attach the files they should look at.",
-        "Click **Send to Legal**. Legal is emailed, and the progress bar shows it's Legal's turn.",
+        "Check **Goes to**: the default Legal person is chosen, or pick someone else (or Anyone in Legal). Add a note if it helps, and attach the files.",
+        "Click **Send to Legal**. They're emailed, and the progress bar shows it's Legal's turn.",
         "When Legal sends it back, it shows on your Home under **Back from Legal**. Make the changes, then send it to Legal again."
       ]
     },
@@ -170,8 +170,8 @@
       ],
       "video": true,
       "steps": [
-        "On Home, **New to pick up** lists contracts waiting for Legal. Open one.",
-        "Click **I'll take it**. It's yours now, and the owner can see who has it.",
+        "On Home, contracts sent to you are under **Your turn (Legal)**; **New to pick up** lists ones sent to anyone in Legal. Open one.",
+        "From New to pick up, click **I'll take it**. It's yours now, and the owner can see who has it.",
         "Click **Update status** to show you're reviewing it or waiting on the supplier.",
         "Need something from the owner? Click **Send to owner** and say what's needed.",
         "When you're happy, click **Legal cleared** and write a short outcome. It moves to Signing."

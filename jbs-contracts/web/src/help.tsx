@@ -70,6 +70,10 @@ const topics = {
           contracts, untick <strong>Email people when they're added</strong>: people you add then show <strong>Not emailed yet</strong>. When you're
           ready, click <strong>Send all now</strong> (or open one person and click <strong>Send it now</strong>), and tick the box again.
         </p>
+        <p>
+          <strong>Sent to Legal goes to</strong>: the Legal person chosen for owners when they send a contract or Variation to Legal and nobody in Legal has it
+          yet. The owner can pick someone else. Only that person is emailed. Choose <strong>Anyone in Legal</strong> to email everyone in Legal instead.
+        </p>
       </>
     ),
   },
@@ -129,7 +133,7 @@ const topics = {
           you click <strong>Done</strong>. <strong>Select all</strong> ticks everything, so you can then untick the few that don't apply.
         </p>
         <p>
-          <strong>Legal review</strong> passes back and forth. <strong>Send to Legal</strong> hands it over; someone in Legal clicks <strong>I'll take it</strong>.
+          <strong>Legal review</strong> passes back and forth. <strong>Send to Legal</strong> hands it over: the first time, it goes to the Legal person shown under <strong>Goes to</strong> (an admin sets the default; you can pick someone else), or to anyone in Legal, where someone clicks <strong>I'll take it</strong>.
           Legal can <strong>Send to owner</strong> with what's needed (often to negotiate with the supplier), and any contract owner can make the changes and send
           it back. On Legal's turn the details are frozen, but anyone involved can still add documents. Legal can also <strong>Give to someone in Legal</strong>. When Legal is happy they click{' '}
           <strong>Legal cleared</strong> with a short outcome, and it moves to Signing. Each hand-over emails the people whose turn it is, and is kept in the{' '}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Dialog } from '@/components/Dialog'
+import { Select } from '@/components/form'
 import { ExcelButtons } from '@/components/ExcelImport'
 import { PageHeader } from '@/components/Help'
 import { Alert, Avatar, Badge, Button, Card, Checkbox, EmptyState, Field, Segmented, Skeleton, TextInput } from '@/components/ui'
@@ -95,6 +96,44 @@ function WelcomeEmails() {
   )
 }
 
+/** D-143: who a contract sent to Legal goes to by default (the owner can choose someone else). */
+function DefaultLegal() {
+  const queryClient = useQueryClient()
+  const info = useQuery({
+    queryKey: ['default-legal'],
+    queryFn: () => api.get<{ personId: number | null; legal: { id: number; name: string }[] }>('/api/settings/default-legal'),
+  })
+  const save = useMutation({
+    mutationFn: (personId: number | null) => api.put('/api/settings/default-legal', { personId }),
+    onSuccess: (_, personId) => {
+      void queryClient.invalidateQueries({ queryKey: ['default-legal'] })
+      const name = info.data?.legal.find((p) => p.id === personId)?.name
+      toast.success(name ? `Contracts sent to Legal go to ${name} by default now.` : 'Contracts sent to Legal go to anyone in Legal now.')
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "That didn't save. Try again."),
+  })
+  if (!info.data) return null
+  return (
+    <Card className="p-4">
+      <Field
+        label="Sent to Legal goes to"
+        help="When an owner sends a contract or Variation to Legal and nobody in Legal has it yet, this person is chosen for them (they can pick someone else). Only that person gets the email. Saved straight away."
+      >
+        {(p) => (
+          <Select {...p} className="max-w-80" value={info.data.personId ?? ''} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Anyone in Legal (everyone in Legal gets the email)</option>
+            {info.data.legal.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+    </Card>
+  )
+}
+
 function NotEmailed() {
   return (
     <Badge tone="warning" icon={<MailClock aria-hidden className="size-3.5" />}>
@@ -142,6 +181,7 @@ export function PeoplePage() {
       />
 
       <WelcomeEmails />
+      <DefaultLegal />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">

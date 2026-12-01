@@ -216,6 +216,7 @@ const videos = {
       await s.click(p.getByRole('button', { name: 'Send to Legal', exact: true }), 900)
       const d = p.getByRole('dialog')
       await s.step(2)
+      if (await d.getByLabel('Goes to').count()) await s.point(d.getByLabel('Goes to'), 1200)
       await s.type(d.getByLabel('Note for Legal'), 'The supplier wants a 60-day termination clause. Please check clause 9.')
       await s.step(3)
       await s.click(d.getByRole('button', { name: 'Send to Legal' }), 2200)

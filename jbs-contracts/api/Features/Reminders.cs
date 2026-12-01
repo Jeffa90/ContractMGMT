@@ -24,6 +24,7 @@ public static partial class EmailWording
         new("Review", "Review date reminder", "Reminders", "Before the review date, to the owner and backup, until the review is done.", [.. ContractFields, "Due date", "Days"], HasDays: true),
         new("AccessGranted", "You've been given access", "People", "When an admin adds someone (on screen or from Excel).", ["First name", "Added by", "Roles", "Windows logon"], Button: "Open JBS Contracts"),
         new("LegalNew", "Sent to Legal (new)", "Legal review", "To everyone in Legal, when a contract is sent to Legal and nobody has picked it up.", [.. ContractFields, "Sent by", "Note"]),
+        new("LegalSentToYou", "Sent to Legal (to you)", "Legal review", "To the Legal person the owner chose (the default Legal person, or another), when it's sent to Legal and nobody had it yet.", [.. ContractFields, "Sent by", "Note"]),
         new("LegalReturned", "Back with Legal", "Legal review", "To the Legal person who has it, when the owner sends it back to Legal.", [.. ContractFields, "Sent by", "Note"]),
         new("LegalAssigned", "Legal review given to you", "Legal review", "To a Legal person when a colleague gives them the review.", [.. ContractFields, "Assigned by"]),
         new("BackFromLegal", "Back with the owner from Legal", "Legal review", "To the owner and backup when Legal sends it back.", [.. ContractFields, "Legal person", "Note"]),

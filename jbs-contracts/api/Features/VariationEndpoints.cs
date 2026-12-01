@@ -8,7 +8,7 @@ using static JbsContracts.Api.Features.LegalEndpoints;
 namespace JbsContracts.Api.Features;
 
 public sealed record VariationAction(string? RowVersion, string? Reason = null, string? Note = null, bool? NeedsLegalReview = null,
-    Dictionary<string, JsonElement>? Changes = null, int[]? DocumentVersionIds = null);
+    Dictionary<string, JsonElement>? Changes = null, int[]? DocumentVersionIds = null, int? PersonId = null);
 
 /// <summary>
 /// Variations: the proper way to change an Effective contract (product-spec section 7; D-11, D-74 to D-78). The owner gives a reason and
@@ -447,20 +447,27 @@ public static class VariationEndpoints
                 if (v.Changes.Count == 0) return ApiResults.Invalid("Add at least one change first.", new() { ["changes"] = "Add at least one change first." });
                 var note = Clean(body.Note);
                 if (note is { Length: > MaxNote }) return TooLong("note", MaxNote);
+                // Nobody in Legal has it yet: to the Legal person the owner chose (D-143), or to anyone in Legal.
+                Person? chosen = null;
+                if (v.LegalPersonId is null && body.PersonId is { } pid && (chosen = await LegalEndpoints.LegalPersonAsync(x.C, x.Tx, pid)) is null)
+                    return ApiResults.Invalid("Choose someone in Legal, or Anyone in Legal.", new() { ["personId"] = "Choose someone in Legal, or Anyone in Legal." });
+                var legalPersonId = chosen?.Id ?? v.LegalPersonId;
                 await x.C.ExecuteAsync("""
                     UPDATE contracts.Variation SET Stage = N'LegalReview', StageSinceUtc = CASE WHEN Stage = N'LegalReview' THEN StageSinceUtc ELSE SYSUTCDATETIME() END,
-                        WhoseTurn = N'Legal', TurnSinceUtc = SYSUTCDATETIME(), LegalOutcome = NULL, LegalClearedUtc = NULL, LegalClearedById = NULL, UpdatedUtc = SYSUTCDATETIME()
+                        WhoseTurn = N'Legal', TurnSinceUtc = SYSUTCDATETIME(), LegalPersonId = @legalPersonId, LegalOutcome = NULL, LegalClearedUtc = NULL, LegalClearedById = NULL, UpdatedUtc = SYSUTCDATETIME()
                     WHERE Id = @vid
-                    """, new { vid }, x.Tx);
+                    """, new { vid, legalPersonId }, x.Tx);
                 var (docs, docProblem) = await LegalEndpoints.CheckDocumentsAsync(x.C, x.Tx, id, vid, body.DocumentVersionIds);
                 if (docProblem is not null) return docProblem;
-                var number = await AddEntryAsync(x.C, x.Tx, x.Me, id, vid, "SentToLegal", "Legal", v.LegalPersonId, v.LegalPersonId is null ? "NotStarted" : "Reviewing", note, docs);
-                await x.Log("variation.sent-to-legal", $"{x.Me.Name} sent {Name(v)} of {c.Reference} to Legal" + Quote(note) + Stop(note), new { note });
+                var number = await AddEntryAsync(x.C, x.Tx, x.Me, id, vid, "SentToLegal", "Legal", legalPersonId, v.LegalPersonId is null ? "NotStarted" : "Reviewing", note, docs);
+                await x.Log("variation.sent-to-legal", $"{x.Me.Name} sent {Name(v)} of {c.Reference} to Legal" + (chosen is not null ? $" ({chosen.Name})" : "") + Quote(note) + Stop(note),
+                    new { note, legalPersonId = chosen?.Id });
                 var recipients = await x.C.QueryAsync<Person>("SELECT * FROM contracts.Person WHERE IsActive = 1 AND IsLegal = 1 AND (@lp IS NULL OR Id = @lp) AND Id <> @me",
-                    new { lp = v.LegalPersonId, me = x.Me.Id }, x.Tx);
+                    new { lp = legalPersonId, me = x.Me.Id }, x.Tx);
+                var kind = chosen is not null ? "LegalSentToYou" : v.LegalPersonId is null ? "LegalNew" : "LegalReturned";
                 foreach (var p in recipients)
                     await EmailOutbox.QueueAsync(x.C, x.Tx, "legal-sent", p.Email, p.Name,
-                        await EmailWording.RenderAsync(x.C, x.Tx, v.LegalPersonId is null ? "LegalNew" : "LegalReturned",
+                        await EmailWording.RenderAsync(x.C, x.Tx, kind,
                             With(With(With(EmailWording.For(p.Name, c), "Reference", Ref(c, v)), "Sent by", x.Me.Name), "Note", note), VariationLink(settings, id, vid)),
                         personId: p.Id, contractId: id, dedupeKey: $"variation-legal:{vid}:{number}:{p.Id}");
                 return null;

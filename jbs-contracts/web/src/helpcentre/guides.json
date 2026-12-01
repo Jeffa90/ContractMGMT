@@ -612,9 +612,9 @@
       ],
       "video": false,
       "steps": [
-        "Click **Export to Excel** on the page (on Suppliers, also **Export contacts**). The file is also the template for importing.",
+        "Click **Export to Excel** on the page (on Suppliers, **Export suppliers** or **Export contacts**). The file is also the template for importing.",
         "Change or add rows in Excel. Blank cells leave what's there; nothing is deleted.",
-        "Click **Import from Excel** and choose the file.",
+        "Click **Import from Excel** (on Suppliers, **Import suppliers** or **Import contacts**) and choose the file.",
         "Check what will be added, changed or not imported (and why), then click **Import** (it says how many rows)."
       ]
     }

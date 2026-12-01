@@ -87,7 +87,7 @@ test('Drag an Excel file onto the import box', async ({ page, api }, info) => {
   const workbook = await (await api.get('/api/excel/suppliers')).body()
   await page.goto('/suppliers')
   await settled(page)
-  await page.getByRole('button', { name: 'Import from Excel' }).click()
+  await page.getByRole('button', { name: 'Import suppliers' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Drag an Excel workbook (.xlsx) here, or')).toBeVisible()
 

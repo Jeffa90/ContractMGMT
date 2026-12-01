@@ -291,8 +291,8 @@ const topics = {
         </p>
         <p>Click a supplier's name to open its page: its details and contacts, its documents (and those from its contracts), business reviews and contracts.</p>
         <p>
-          <strong>Excel</strong>: <strong>Export to Excel</strong> downloads the list. To add or change many at once, an admin changes or adds rows in that file
-          and uses <strong>Import from Excel</strong> (admins only). You'll see what will be added, changed or not imported (and why) before anything changes.
+          <strong>Excel</strong>: <strong>Export suppliers</strong> downloads the list. To add or change many at once, an admin changes or adds rows in that file
+          and uses <strong>Import suppliers</strong> (admins only). You'll see what will be added, changed or not imported (and why) before anything changes.
           Nothing is deleted, and blank cells leave what's there. Rows are matched by SAP vendor number first, then by name; a supplier found by its number
           keeps the name it has here. <strong>Part of</strong> puts a supplier in a group (the group's name or SAP vendor number).
         </p>

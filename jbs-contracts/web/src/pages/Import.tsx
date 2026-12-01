@@ -1168,7 +1168,7 @@ function FilesStep() {
             ZIP per contract, for example JBSAUS0000300_Supply_agreement.zip). A
             ZIP can mix signed copies, drafts, variations, cover pages and other
             files: what each one is comes from words in its folder or name, and
-            you can change any of them before adding. Up to 25 MB per ZIP. A
+            you can change any of them before adding. Up to 50 MB per ZIP. A
             file already on its contract is skipped, so ZIPs can be added twice
             safely.
           </p>

@@ -27,6 +27,15 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<ReminderJob>());
 
 var app = builder.Build();
 
+// D-144: uploads of files up to 50 MB. The server's own limit (IIS in-process or Kestrel, 30 MB by default) is raised for every
+// request here; IIS's request filtering is raised to match in web.config.
+app.Use((context, next) =>
+{
+    if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        limit.MaxRequestBodySize = JbsContracts.Api.Features.DocumentEndpoints.MaxRequestBytes;
+    return next(context);
+});
+
 if (settings.ApplyDatabaseScripts)
 {
     var ran = await DatabaseScripts.ApplyAsync(settings.ConnectionString);

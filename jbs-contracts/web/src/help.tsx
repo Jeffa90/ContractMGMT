@@ -145,7 +145,7 @@ const topics = {
         </p>
         <p>
           <strong>Documents</strong>: choose the kind, then <strong>Add document</strong>. Use <strong>New version</strong> to replace a document while keeping the earlier ones.
-          Files can be PDF, Word, Excel, Outlook email, text or images, up to 25 MB.
+          Files can be PDF, Word, Excel, Outlook email, text or images, up to 50 MB.
         </p>
         <p>
           <strong>Activity</strong> lists everything that has happened to the contract, newest first. It can't be changed.
@@ -377,7 +377,7 @@ const topics = {
           </li>
           <li>
             <strong>Files</strong>: choose or drag in as many ZIPs as you like, or the whole folder of them; each is checked and added on its own (up
-            to 25 MB each). Put the files in ZIPs with the old reference in each file's name or folder, or in the ZIP's own name (Medius exports one ZIP per contract, named with its number). One ZIP can mix signed
+            to 50 MB each). Put the files in ZIPs with the old reference in each file's name or folder, or in the ZIP's own name (Medius exports one ZIP per contract, named with its number). One ZIP can mix signed
             copies, drafts, variations, cover pages and other files: words like <em>signed</em>, <em>executed</em>, <em>draft</em>, <em>variation</em>,{' '}
             <em>amendment</em>, <em>cover page</em> or <em>sign off</em> in a folder or file name say what it is, and the rest get the kind you choose. Check the
             list, change any that are wrong (one at a time, or every file of a kind at once), then add them. A file already on its contract is skipped.

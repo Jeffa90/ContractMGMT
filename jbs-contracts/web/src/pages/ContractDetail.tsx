@@ -391,7 +391,7 @@ function DocumentsCard({ data }: { data: ContractDetail }) {
         </div>
       )}
       {data.documents.length === 0 ? (
-        <EmptyState icon={<FileText />} title={data.canUpload ? 'No documents yet. Add the draft agreement and anything else that goes with it. PDF, Word, Excel, email or images up to 25 MB.' : 'No documents yet.'} />
+        <EmptyState icon={<FileText />} title={data.canUpload ? 'No documents yet. Add the draft agreement and anything else that goes with it. PDF, Word, Excel, email or images up to 50 MB.' : 'No documents yet.'} />
       ) : (
         <ul className="mt-4 divide-y divide-border">
           {data.documents.map((d) => {

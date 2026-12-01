@@ -12,7 +12,10 @@ namespace JbsContracts.Api.Features;
 /// </summary>
 public static class DocumentEndpoints
 {
-    public const long MaxBytes = 25 * 1024 * 1024; // under IIS's default 30 MB request limit
+    public const long MaxBytes = 50 * 1024 * 1024; // D-144 (was 50 MB)
+
+    /// <summary>The largest request the server takes (IIS and the app): a 50 MB file plus the rest of the upload form.</summary>
+    public const long MaxRequestBytes = 60 * 1024 * 1024;
 
     public static readonly Dictionary<string, string> Kinds = new()
     {
@@ -62,7 +65,7 @@ public static class DocumentEndpoints
     public static string? FileProblem(IFormFile? file)
     {
         if (file is null || file.Length == 0) return "Choose a file to upload.";
-        if (file.Length > MaxBytes) return "That file is over 25 MB. Make it smaller (for example, save it as a PDF) and try again.";
+        if (file.Length > MaxBytes) return "That file is over 50 MB. Make it smaller (for example, save it as a PDF) and try again.";
         if (!Types.ContainsKey(Path.GetExtension(file.FileName))) return "That kind of file can't be added. Use PDF, Word, Excel, Outlook email, text, CSV, PNG or JPG.";
         return null;
     }
@@ -174,7 +177,7 @@ public static class DocumentEndpoints
             int? variationId = int.TryParse(form["variationId"], out var vid) ? vid : null;
             var fields = new Dictionary<string, string>();
             if (file is null || file.Length == 0) fields["file"] = "Choose a file to upload.";
-            else if (file.Length > MaxBytes) fields["file"] = "That file is over 25 MB. Make it smaller (for example, save it as a PDF) and try again.";
+            else if (file.Length > MaxBytes) fields["file"] = "That file is over 50 MB. Make it smaller (for example, save it as a PDF) and try again.";
             var extension = Path.GetExtension(file?.FileName ?? "");
             if (file is not null && !Types.ContainsKey(extension)) fields["file"] = "That kind of file can't be added. Use PDF, Word, Excel, Outlook email, text, CSV, PNG or JPG.";
             if (documentId is null && kind.Length == 0) fields["kind"] = "Choose what kind of document this is.";

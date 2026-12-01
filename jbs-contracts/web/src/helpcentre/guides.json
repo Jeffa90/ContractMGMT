@@ -96,7 +96,7 @@
       "steps": [
         "Open the contract and scroll down to **Documents**.",
         "Choose the **Kind**, for example Draft or Signed copy.",
-        "Click **Add document** and choose the file: PDF, Word, Excel, Outlook email, text or an image, up to 25 MB.",
+        "Click **Add document** and choose the file: PDF, Word, Excel, Outlook email, text or an image, up to 50 MB.",
         "To replace a document but keep the earlier one, click **New version** beside it. Every version stays in the history."
       ]
     },

@@ -885,7 +885,7 @@ function DocumentDialog({
             label="File"
             required
             error={errors.file}
-            help="PDF, Word, Excel, Outlook email, text or an image, up to 25 MB."
+            help="PDF, Word, Excel, Outlook email, text or an image, up to 50 MB."
           >
             {(p) => (
               <DropZone

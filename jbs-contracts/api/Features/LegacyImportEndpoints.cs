@@ -149,7 +149,7 @@ public static class LegacyImportEndpoints
     {
         var file = form.Files.GetFile("file");
         if (file is null || file.Length == 0) return (null, "", "Choose the spreadsheet to import.");
-        if (file.Length > DocumentEndpoints.MaxBytes) return (null, "", "That file is over 25 MB. Split it into smaller files.");
+        if (file.Length > DocumentEndpoints.MaxBytes) return (null, "", "That file is over 50 MB. Split it into smaller files.");
         var name = Path.GetFileName(file.FileName);
         var ext = Path.GetExtension(name).ToLowerInvariant();
         if (ext is not (".xlsx" or ".csv")) return (null, name, "Use an Excel workbook (.xlsx) or a CSV file. In Excel, Save As .xlsx first if it's an older .xls.");
@@ -993,7 +993,7 @@ public static class LegacyImportEndpoints
         }
         if (file is null || file.Length == 0) return (null, "Choose a ZIP file.");
         if (!System.IO.Path.GetExtension(file.FileName).Equals(".zip", StringComparison.OrdinalIgnoreCase)) return (null, "Choose a .zip file.");
-        if (file.Length > DocumentEndpoints.MaxBytes) return (null, "That ZIP is over 25 MB. Split the files into several ZIPs and import them one after the other.");
+        if (file.Length > DocumentEndpoints.MaxBytes) return (null, "That ZIP is over 50 MB. Split the files into several ZIPs and import them one after the other.");
         var memory = new MemoryStream();
         await file.CopyToAsync(memory);
         memory.Position = 0;
@@ -1091,7 +1091,7 @@ public static class LegacyImportEndpoints
             if (plan.Count > MaxEntries) { f.Outcome = "Refused"; f.Reason = $"More than {MaxEntries:N0} files in one ZIP; split it."; continue; }
             unpacked += entry.Length;
             if (!DocumentEndpoints.AllowedType(name)) { f.Outcome = "Refused"; f.Reason = "That kind of file can't be added (PDF, Word, Excel, Outlook email, text, CSV, PNG or JPG only)."; continue; }
-            if (entry.Length > DocumentEndpoints.MaxBytes) { f.Outcome = "Refused"; f.Reason = "Over 25 MB."; continue; }
+            if (entry.Length > DocumentEndpoints.MaxBytes) { f.Outcome = "Refused"; f.Reason = "Over 50 MB."; continue; }
             if (unpacked > MaxUnpacked) { f.Outcome = "Refused"; f.Reason = "The ZIP unpacks to more than 1 GB; split it."; continue; }
 
             // A reference in the file's own name or folders, else in the ZIP's name (Medius: one ZIP per contract, D-123).

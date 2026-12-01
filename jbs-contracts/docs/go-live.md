@@ -98,7 +98,7 @@ The app folder (`...\app`) doesn't need backing up: every deploy replaces it fro
   If a morning is missed (server down), the job catches up when the app is back.
 - **Email:** emails are queued in the database and sent by the app in the background, with retries. If the relay is down, they go out when it's back. If `Contracts__Email__Host` isn't set, emails are kept and logged but not sent.
 - **"Busy, try again":** if one change (for example a very large import) holds the database for over a minute, other saves are refused with that message and nothing is half-saved. It should be rare; if it isn't, tell the developer.
-- **Upload limits:** documents up to 25 MB (PDF, Word, Excel, Outlook email, text, CSV, PNG, JPG); ZIPs for the import up to 25 MB; spreadsheets up to 5 MB. IIS's default request limit (about 28 MB) already allows these.
+- **Upload limits:** documents up to 50 MB (PDF, Word, Excel, Outlook email, text, CSV, PNG, JPG); ZIPs for the import up to 50 MB; spreadsheets up to 5 MB. The app's own web.config raises IIS's request limit to 60 MB to allow this (D-144); nothing to set by hand.
 
 ## 8. Security, in short
 

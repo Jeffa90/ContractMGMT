@@ -119,6 +119,7 @@ Open, for Jeff to decide or for IT:
   database and the Data folder on one schedule (see `go-live.md`).
 - **Data:** about 23 Production contracts carry Medius's "no end date" (31/12/9999); the bulk correction (set Evergreen) can fix them.
   Many imported contracts past their end date should be set to Continues until replaced (D-145); owners decide which.
+- **Waiting on JBS IT:** signing with DocuSign, two envelopes chained by the app (D-148, `jbs-contracts/docs/features/docusign.md`).
 - **Offered, not built:** Ended contracts showing "Ended <date>" in the Contracts key-date column; the Medius import treating
   year-9999 end dates as Evergreen; a Documents column on the register; cycle times (days in Legal, Signing, Approval) on the Overview.
 - **QA tidy-up, optional:** the QA site address and email relay still sit in `jbs-contracts/api/appsettings.QA.json` (Jeff chose to leave them), and

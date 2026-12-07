@@ -462,7 +462,7 @@ public static class ContractEndpoints
         await c.QuerySingleOrDefaultAsync<ContractRow>($"{SelectContract} WHERE k.Reference = @reference", new { reference }, tx);
 
     /// <summary>
-    /// The Contracts list as the page shows it: view (mine, drafts, legal, approval, closed, or all), search (q), a Home tile and the
+    /// The Contracts list as the page shows it: view (mine, drafts, legal, approval, closed, pastend, or all), search (q), a Home tile and the
     /// filters (f.{field}). Used by the page and by Export to Excel, so an export holds exactly the contracts on screen (D-146).
     /// </summary>
     internal static async Task<List<ContractRow>> QueryListAsync(SqlConnection c, SqlTransaction? tx, Person me, IQueryCollection query, DateTime today,
@@ -477,6 +477,7 @@ public static class ContractEndpoints
             case "legal": where.Add("k.Stage = N'LegalReview'"); break;
             case "approval": where.Add("k.Stage = N'Approval'"); break;
             case "closed": where.Add("k.Stage IN (N'Ended', N'Archived', N'Withdrawn')"); break;
+            case "pastend": where.Add(RenewalEndpoints.PastEndSql); break; // past its end date, no decision (D-149)
             default: where.Add("k.Stage NOT IN (N'Withdrawn', N'Archived')"); break;
         }
         var search = (q ?? "").Trim();

@@ -270,7 +270,7 @@ test('Go month to month (switched on by an admin): a fixed-term contract carries
   const list = (await (await api.get('/api/contracts?view=all')).json()) as { id: number; title: string; stage: string; isConfidential: boolean }[]
   const candidates: { id: number; title: string }[] = []
   // Highest numbers first (the ZIP test takes the lowest), whatever order the list is in.
-  for (const k of list.filter((x) => x.stage === 'Effective' && !x.isConfidential && x.title !== 'Waste removal').sort((x, y) => y.id - x.id)) {
+  for (const k of list.filter((x) => x.stage === 'Effective' && !x.isConfidential && x.title !== 'Waste removal' && x.title !== 'Site cleaning').sort((x, y) => y.id - x.id)) {
     const d = await (await api.get(`/api/contracts/${k.id}`)).json()
     if (d.actions.includes('monthToMonth') && d.renewal.decision === null) candidates.push(k)
     if (candidates.length === 4) break
@@ -508,4 +508,30 @@ test('While titles are made from the details, the title can\'t be typed and fill
   await settled(page, 'Contract fields')
   await expect(page.getByRole('checkbox', { name: 'Make the title from the details' })).toBeChecked()
   await expectAccessible(page)
+})
+
+test('A contract past its end date with no decision: its own list on Contracts, Ended on Renewals, and apart on Team', async ({ page }) => {
+  // Site cleaning (demo): its end date passed 25 days ago and nobody has decided (D-149). No test changes it.
+  await page.goto('/contracts?view=pastend')
+  await settled(page)
+  await expect(page.getByRole('radio', { name: 'Past end date' })).toBeChecked()
+  await expect(page.getByRole('link', { name: 'Site cleaning' }).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText(/^Ended .+, no decision$/).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Waste removal' }).filter({ visible: true })).toHaveCount(0) // continuing until replaced
+  await expectAccessible(page)
+
+  await page.goto('/renewals?whose=all')
+  await settled(page)
+  const overdue = page.getByRole('region', { name: /^Overdue/ })
+  await expect(overdue.getByRole('listitem').filter({ hasText: 'Site cleaning' }).getByText(/^Ended .+, 25 days ago, no decision$/)).toBeVisible()
+
+  await page.goto('/team')
+  await settled(page, 'Team')
+  const link = page.getByRole('link', { name: /past end date$/ })
+  await expect(link).toBeVisible()
+  await expectAccessible(page)
+  await link.click()
+  await expect(page).toHaveURL(/\/contracts\?view=pastend$/)
+  await settled(page)
+  await expect(page.getByRole('link', { name: 'Site cleaning' }).filter({ visible: true }).first()).toBeVisible()
 })

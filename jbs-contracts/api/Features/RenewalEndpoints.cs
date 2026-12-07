@@ -283,14 +283,25 @@ public static class RenewalEndpoints
     public const string RollsOnSql = "(k.AutoRenews = 1 AND k.RenewalTermMonths IS NOT NULL AND (k.RenewalTermMonths = 1 OR k.NoticePeriodDays >= k.RenewalTermMonths * 28))";
 
     /// <summary>
-    /// The date that matters for renewing: a planned end date, else the notice deadline, else the end date. A contract that continues
-    /// until replaced and is past its end date gives "Continuing" and its end date (D-121): it isn't overdue.
+    /// Past its end date with no decision (D-149): still Effective, nobody recorded a renewal decision, not evergreen, not continuing
+    /// until replaced (D-121) and not rolling on (D-136). It hasn't ended by itself; the owner still has to decide. For contract alias
+    /// k and a @today parameter. The Contracts list's "Past end date" view, Home's Urgent and the Team page use this one rule.
+    /// </summary>
+    public const string PastEndSql = "(k.Stage = N'Effective' AND k.RenewalDecision IS NULL AND k.IsEvergreen = 0 AND k.EndDate < @today AND k.ContinuesUntilReplaced = 0 AND NOT "
+        + RollsOnSql + ")";
+
+    /// <summary>
+    /// The date that matters for renewing: a planned end date, else the end date once it has passed ("Ended", D-149), else the notice
+    /// deadline, else the end date. A contract that continues until replaced and is past its end date gives "Continuing" and its end
+    /// date (D-121): it isn't overdue.
     /// </summary>
     internal static (string Kind, DateOnly? Date) KeyDate(RenewalRow r, DateOnly today)
     {
         if (r.PlannedEndDate is { } planned) return ("Ends", DateOnly.FromDateTime(planned));
         if (r.ContinuesUntilReplaced && !r.IsEvergreen && r.EndDate is { } ended && DateOnly.FromDateTime(ended) < today) return ("Continuing", DateOnly.FromDateTime(ended));
         if (RollsOn(r.AutoRenews, r.RenewalTermMonths, r.NoticePeriodDays)) return ("Rolls", null); // nothing to act on (D-136)
+        // Past its end date: say so, rather than a notice deadline long gone (D-149).
+        if (!r.IsEvergreen && r.EndDate is { } end && DateOnly.FromDateTime(end) < today) return ("Ended", DateOnly.FromDateTime(end));
         var anchor = r.IsEvergreen ? r.ReviewDate : r.EndDate;
         if (r.NoticePeriodDays is { } n && anchor is { } a) return ("Notice", DateOnly.FromDateTime(a.AddDays(-n)));
         return r.IsEvergreen || r.EndDate is null ? ("End", null) : ("End", DateOnly.FromDateTime(r.EndDate.Value));

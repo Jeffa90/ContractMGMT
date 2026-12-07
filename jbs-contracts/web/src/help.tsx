@@ -84,12 +84,20 @@ const topics = {
         <p>
           <strong>My contracts</strong> shows the contracts you own or are the backup for. <strong>All</strong> shows every contract you can see.
         </p>
+        <p>
+          <strong>Past end date</strong> shows Effective contracts whose end date has passed with no renewal decision recorded. They don't end by
+          themselves: the owner records a decision (Renew, Let it end and so on), or an admin sets ones that carry on to Continues until replaced. Export
+          to Excel to send the list to owners, or to correct them in bulk (below).
+        </p>
         <p>Type in the search box to find a contract by its title, reference (for example JBSAUS0001012), supplier or SAP number.</p>
         <p>
           <strong>Filters</strong> narrow the list, for example to one site or supplier. Choosing a family or category includes everything in it, and finds contracts where it's one of the other categories too. A long list, like categories, is found by typing. Your admin chooses which fields can
           be used, under Admin, Contract fields.
         </p>
-        <p>The <strong>Key date</strong> is the notice deadline if there is one, otherwise the end date. It turns amber within 30 days and red once it has passed.</p>
+        <p>
+          The <strong>Key date</strong> is the notice deadline if there is one, otherwise the end date. It turns amber within 30 days and red once it has passed.
+          Once an Effective contract's end date has passed with no decision, it reads <strong>Ended</strong> and the date, no decision.
+        </p>
         <p>Contracts marked Confidential only show for their owner and backup, Legal, approvers, admins and auditors.</p>
         <p>
           <strong>Excel</strong>: <strong>Export to Excel</strong> downloads the contracts on screen: the tab you're on (My contracts, All and so on), your
@@ -205,7 +213,8 @@ const topics = {
       <>
         <p>
           Renewals lists Effective contracts whose <strong>notice deadline</strong> (the last day to give notice: the end date minus the notice period) or end date
-          is coming up, overdue first. The dots show the same contracts along the next 30, 60, 90 or 180 days; hollow dots already have a decision.
+          is coming up, overdue first. The dots show the same contracts along the next 30, 60, 90 or 180 days; hollow dots already have a decision. Once
+          a contract's end date has passed, it shows <strong>Ended</strong> and its end date instead of the notice deadline.
         </p>
         <p>
           <strong>Record decision</strong>: <strong>Renew</strong> starts a new draft linked to this contract (it ends when the renewal becomes Effective);{' '}
@@ -537,8 +546,15 @@ const topics = {
         </p>
         <ul>
           <li>
-            <strong>Overdue</strong>: an Effective contract whose notice deadline (or end date) has passed with no renewal decision recorded (not contracts
-            continuing until replaced).
+            <strong>Past end date</strong>: an Effective contract whose end date has passed with no renewal decision recorded (not contracts continuing
+            until replaced). It hasn't ended by itself; the owner still needs to decide.
+          </li>
+          <li>
+            <strong>Notice passed</strong>: the notice deadline has passed with no decision, but the contract hasn't reached its end date yet.
+          </li>
+          <li>
+            The <strong>Overdue</strong> total counts both. Click its <strong>past end date</strong> number to see those contracts on the Contracts
+            page, where you can export them to Excel.
           </li>
           <li>
             <strong>Coming up</strong>: a notice deadline or end date in the period you choose (30 to 180 days), still with no decision. Once the owner records a

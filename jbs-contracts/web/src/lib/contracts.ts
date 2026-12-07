@@ -423,6 +423,22 @@ export function monthToMonthSince(c: { stage: string; endDate: string | null }, 
   return isPastEnd(c.endDate) ? c.endDate : null
 }
 
+/**
+ * Past its end date with no decision (D-149): still Effective, no renewal decision, not evergreen, not continuing until replaced and
+ * not rolling on. The same rule as the server's PastEndSql. Gives the end date, or null.
+ */
+export function pastEndUndecided(c: {
+  stage: string
+  endDate: string | null
+  isEvergreen: boolean
+  continuesUntilReplaced: boolean
+  rollsOn: boolean
+  renewalDecision: string | null
+}): string | null {
+  if (c.stage !== 'Effective' || c.renewalDecision || c.isEvergreen || c.continuesUntilReplaced || c.rollsOn) return null
+  return isPastEnd(c.endDate) ? c.endDate : null
+}
+
 /** The end date is before today, Brisbane time. */
 export function isPastEnd(endDate: string | null): boolean {
   return !!endDate && endDate < new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' })

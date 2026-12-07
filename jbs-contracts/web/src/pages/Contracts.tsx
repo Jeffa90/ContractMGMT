@@ -11,12 +11,12 @@ import { api } from '@/lib/api'
 import { chosenFilters, filterFields, filterPrefix } from '@/lib/filters'
 import type { HomeData } from '@/lib/home'
 import type { Layout } from '@/lib/layout'
-import { isContinuing, monthToMonthSince, rollsOnText, type ContractListItem } from '@/lib/contracts'
+import { isContinuing, monthToMonthSince, pastEndUndecided, rollsOnText, type ContractListItem } from '@/lib/contracts'
 import { daysUntil, formatDate, waited } from '@/lib/format'
 import { useMe } from '@/lib/me'
 import { help } from '@/help'
 
-type View = 'mine' | 'all' | 'legal' | 'approval' | 'drafts' | 'closed'
+type View = 'mine' | 'all' | 'legal' | 'approval' | 'drafts' | 'pastend' | 'closed'
 
 /** During Legal review: whose turn and for how long, e.g. "Legal's turn · Sam Lee · 6 days". */
 function Turn({ c }: { c: ContractListItem }) {
@@ -39,6 +39,9 @@ function KeyDate({ c }: { c: ContractListItem }) {
   if (monthToMonthSince(c, c.renewalDecision)) return <span>Month to month</span>
   // Rolls on monthly and the like (D-136): nothing to give notice for.
   if (c.rollsOn && c.stage === 'Effective') return <span>{rollsOnText(c.renewalTermMonths)}</span>
+  // Past its end date and nobody decided (D-149): say it ended, not a notice deadline long gone.
+  const ended = pastEndUndecided(c)
+  if (ended) return <span className="font-medium text-danger">Ended {formatDate(ended)}, no decision</span>
   const [label, value] = c.noticeDeadline ? ['Notice', c.noticeDeadline] : c.endDate ? ['Ends', c.endDate] : c.isEvergreen ? ['Evergreen', null] : [null, null]
   if (!label) return <span className="text-muted-foreground">No dates yet</span>
   if (!value) return <span>{label}</span>
@@ -154,6 +157,7 @@ export function ContractsPage() {
               { value: 'legal', label: 'With Legal' },
               ...(person.roles.approver ? [{ value: 'approval' as View, label: 'To approve' }] : []),
               { value: 'drafts', label: 'Drafts' },
+              { value: 'pastend', label: 'Past end date' },
               { value: 'closed', label: 'Closed' },
             ]}
           />
@@ -242,6 +246,8 @@ export function ContractsPage() {
                     ? 'Nothing is waiting for approval.'
                     : view === 'drafts'
                     ? 'No drafts right now.'
+                    : view === 'pastend'
+                      ? 'Nothing is past its end date without a decision.'
                     : view === 'closed'
                       ? 'No closed contracts yet.'
                       : 'No contracts yet. Contracts you add will appear here.'
@@ -249,7 +255,7 @@ export function ContractsPage() {
             action={
               filterCount > 0 ? (
                 <Button onClick={clearFilters}>Clear filters</Button>
-              ) : person.roles.contractOwner && !q && view !== 'closed' ? (
+              ) : person.roles.contractOwner && !q && view !== 'closed' && view !== 'pastend' ? (
                 <Link to="/contracts/new" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-input bg-card px-4 font-medium hover:bg-muted">
                   Add contract
                 </Link>

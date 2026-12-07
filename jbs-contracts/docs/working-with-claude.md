@@ -111,7 +111,7 @@ cd jbs-contracts/web && BASE=http://localhost:5090 node help-videos/record.cjs <
 Live on QA and Production. Recent decisions worth knowing: monthly rolling contracts (D-136), the import switch (D-137), strict
 append-only Legal record in Production (D-138), internal names out of the repository (D-139), Go month to month (D-140, switched off
 by default, D-141), held-back welcome emails (D-142), a default Legal person (D-143), 50 MB files (D-144), bulk corrections of locked
-contracts from Excel (D-145), the Contracts export following the screen (D-146), and Reports, Overview for the Group Head (D-147).
+contracts from Excel (D-145), the Contracts export following the screen (D-146), and Reports, Overview for the Group Head (D-147). Since then: contracts past their end date with no decision as their own list (D-149).
 
 Open, for Jeff to decide or for IT:
 - **GitHub:** the Production environment has no required reviewer, so a Production deploy doesn't wait for approval. Suggest adding one.

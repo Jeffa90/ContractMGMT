@@ -24,6 +24,7 @@ import { useMe } from "@/lib/me";
 import { help } from "@/help";
 
 type What =
+  | "PastEnd"
   | "Overdue"
   | "ComingUp"
   | "Draft"
@@ -38,7 +39,7 @@ type Item = {
   reference: string;
   title: string;
   what: What;
-  kind: "Notice" | "End" | "Ends" | null;
+  kind: "Notice" | "End" | "Ends" | "Ended" | null;
   date: string | null;
   days: number | null;
   variationId: number | null;
@@ -57,6 +58,8 @@ type Person = {
   isLegal: boolean;
   isProcurement: boolean;
   overdue: number;
+  pastEnd: number;
+  noticePassed: number;
   comingUp: number;
   theirTurn: number;
   waitingOnOthers: number;
@@ -78,6 +81,8 @@ type Data = {
   days: number;
   totals: {
     overdue: number;
+    pastEnd: number;
+    noticePassed: number;
     comingUp: number;
     theirTurn: number;
     legalTurn: number;
@@ -115,7 +120,8 @@ function shown(people: Person[], q: string, role: Role, sort: Sort, onlyDue: boo
 }
 
 const groups: { title: string; whats: What[] }[] = [
-  { title: "Overdue: no decision and the date has passed", whats: ["Overdue"] },
+  { title: "Past end date: no decision yet", whats: ["PastEnd"] },
+  { title: "Notice deadline passed: no decision yet", whats: ["Overdue"] },
   { title: "Coming up: no renewal decision yet", whats: ["ComingUp"] },
   {
     title: "Their turn",
@@ -128,6 +134,8 @@ const groups: { title: string; whats: What[] }[] = [
 function describe(i: Item): string {
   const deadline = i.kind === "Notice" ? "Notice deadline" : "Ends";
   switch (i.what) {
+    case "PastEnd":
+      return `Ended ${formatDate(i.date)}, ${ago(-(i.days ?? 0))}`;
     case "Overdue":
       return `${deadline} ${formatDate(i.date)}, ${ago(-(i.days ?? 0))}`;
     case "ComingUp":
@@ -210,7 +218,8 @@ function PersonCard({ p }: { p: Person }) {
             </span>
           ) : (
             <>
-              <Pill count={p.overdue} label="overdue" tone="danger" />
+              <Pill count={p.pastEnd} label="past end date" tone="danger" />
+              <Pill count={p.noticePassed} label="notice passed" tone="danger" />
               <Pill count={p.comingUp} label="coming up" tone="warning" />
               <Pill count={p.theirTurn} label="their turn" tone="primary" />
               <Pill
@@ -241,7 +250,7 @@ function PersonCard({ p }: { p: Person }) {
                 <h2
                   className={cn(
                     "text-sm font-semibold",
-                    g.whats[0] === "Overdue" && "text-danger",
+                    (g.whats[0] === "PastEnd" || g.whats[0] === "Overdue") && "text-danger",
                   )}
                 >
                   {g.title}{" "}
@@ -268,7 +277,7 @@ function PersonCard({ p }: { p: Person }) {
                       <span className="text-muted-foreground">
                         {i.reference} ·{" "}
                         <span
-                          className={cn(i.what === "Overdue" && "text-danger")}
+                          className={cn((i.what === "PastEnd" || i.what === "Overdue") && "text-danger")}
                         >
                           {describe(i)}
                         </span>
@@ -427,8 +436,22 @@ export function TeamPage() {
               >
                 {t!.overdue}
               </p>
+              {/* Split into past end date and notice passed (D-149); the past end date ones are a Contracts view. */}
               <p className="mt-1 text-xs text-muted-foreground">
-                Date passed, no decision
+                {t!.overdue === 0 ? (
+                  "Nothing past its date without a decision"
+                ) : (
+                  <>
+                    {t!.pastEnd > 0 ? (
+                      <Link to="/contracts?view=pastend" className="font-medium text-danger underline">
+                        {t!.pastEnd} past end date
+                      </Link>
+                    ) : (
+                      "0 past end date"
+                    )}
+                    , {t!.noticePassed} notice passed
+                  </>
+                )}
               </p>
             </Card>
             <Card className="p-4">

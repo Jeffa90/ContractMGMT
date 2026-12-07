@@ -51,10 +51,10 @@ public sealed class ContinuesUntilReplacedTests(AppFixture app)
         await using var db = await app.OpenAsync();
         await db.ExecuteAsync("UPDATE contracts.Contract SET Stage = N'Effective' WHERE Id IN @ids", new { ids = new[] { carries, plain } });
 
-        // Renewals: the plain one is overdue by its notice deadline; the other is Continuing, dated by its end date.
+        // Renewals: the plain one is overdue, shown as Ended by its end date (D-149); the other is Continuing, dated by its end date.
         var items = (await OkAsync(owner.GetAsync("/api/renewals?days=30&mine=true", Ct))).GetProperty("items").EnumerateArray().ToDictionary(i => i.GetProperty("id").GetInt32());
         Assert.Equal(("Continuing", endedOn), (items[carries].GetProperty("keyKind").GetString(), items[carries].GetProperty("keyDate").GetString()));
-        Assert.Equal("Notice", items[plain].GetProperty("keyKind").GetString());
+        Assert.Equal(("Ended", endedOn), (items[plain].GetProperty("keyKind").GetString(), items[plain].GetProperty("keyDate").GetString()));
 
         // Home's urgent list leaves it out; the plain one is there.
         var urgent = (await OkAsync(owner.GetAsync("/api/home", Ct))).GetProperty("urgent").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList();

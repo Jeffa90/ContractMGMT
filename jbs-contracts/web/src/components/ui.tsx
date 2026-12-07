@@ -202,6 +202,14 @@ export function Alert({ tone = 'info', title, children }: { tone?: 'info' | 'war
 }
 
 /** Segmented filter, e.g. "Active 12 | Switched off 1". */
+function scrollIntoStrip(el: HTMLButtonElement | null) {
+  const strip = el?.parentElement
+  if (!el || !strip) return
+  const r = el.getBoundingClientRect()
+  const s = strip.getBoundingClientRect()
+  if (r.left < s.left || r.right > s.right) strip.scrollLeft += r.left - s.left - 4
+}
+
 export function Segmented<T extends string>({
   label,
   options,
@@ -237,6 +245,8 @@ export function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          // On a narrow screen the chosen option may sit past the edge: scroll the strip (not the page) so it shows.
+          ref={value === o.value ? scrollIntoStrip : undefined}
           tabIndex={value === o.value || !options.some((x) => x.value === value) ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cn(

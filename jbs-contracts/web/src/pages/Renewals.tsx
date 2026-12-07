@@ -17,7 +17,7 @@ type Item = {
   supplierName: string | null
   ownerName: string
   isConfidential: boolean
-  keyKind: 'Notice' | 'End' | 'Ends' | 'Continuing'
+  keyKind: 'Notice' | 'End' | 'Ends' | 'Ended' | 'Continuing'
   keyDate: string
   days: number
   decision: 'Renew' | 'LetItEnd' | 'Renegotiate' | 'MonthToMonth' | null
@@ -32,7 +32,8 @@ function keyText(i: Item) {
   if (i.keyKind === 'Continuing') return `Original term ended ${formatDate(i.keyDate)}; continuing under the same terms until replaced`
   const when = i.days < 0 ? `${-i.days === 1 ? '1 day' : `${-i.days} days`} ago` : i.days === 0 ? 'today' : `in ${i.days === 1 ? '1 day' : `${i.days} days`}`
   const what = i.keyKind === 'Notice' ? 'Notice deadline' : i.days < 0 ? 'Ended' : 'Ends'
-  return `${what} ${formatDate(i.keyDate)}, ${when}`
+  // Past its end date (D-149): the end date, not the notice deadline long gone; with no decision, say so.
+  return `${what} ${formatDate(i.keyDate)}, ${when}${i.keyKind === 'Ended' && !i.decision ? ', no decision' : ''}`
 }
 
 /** One dot per contract along the next N days; overdue ones gather at the left. Decorative: the list below says the same in words. */

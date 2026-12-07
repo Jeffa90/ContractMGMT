@@ -13,7 +13,8 @@ public static class TeamEndpoints
     /// <summary>What one contract (or Variation) means for one person.</summary>
     public static class What
     {
-        public const string Overdue = "Overdue";             // notice deadline or end date passed, no renewal decision
+        public const string PastEnd = "PastEnd";             // past its end date, still Effective, no renewal decision (D-149)
+        public const string Overdue = "Overdue";             // notice deadline passed while it still runs, no renewal decision
         public const string ComingUp = "ComingUp";           // within the window, no renewal decision
         public const string Draft = "Draft";                 // their Draft to finish and send to Legal
         public const string BackFromLegal = "BackFromLegal"; // Legal review, the owner's turn
@@ -80,7 +81,8 @@ public static class TeamEndpoints
                 if (date is not { } d || kind == "Continuing") continue; // continuing until replaced isn't overdue (D-121)
                 var daysAway = d.DayNumber - today.DayNumber;
                 if (daysAway > window) continue;
-                items.Add(new(r.OwnerId, r.Id, r.Reference, r.Title, daysAway < 0 ? What.Overdue : What.ComingUp, d, daysAway, null, null, kind));
+                var what = daysAway >= 0 ? What.ComingUp : kind == "Ended" ? What.PastEnd : What.Overdue;
+                items.Add(new(r.OwnerId, r.Id, r.Reference, r.Title, what, d, daysAway, null, null, kind));
             }
 
             // Contracts on the way, and open Variations (the contract's owner handles a Variation).
@@ -138,7 +140,10 @@ public static class TeamEndpoints
                 .Select(person => new
                 {
                     person.Id, person.Name, person.IsContractOwner, person.IsLegal, person.IsProcurement,
-                    Overdue = Count(person.Id, What.Overdue),
+                    // Overdue counts both; PastEnd and NoticePassed split it (D-149).
+                    Overdue = Count(person.Id, What.PastEnd) + Count(person.Id, What.Overdue),
+                    PastEnd = Count(person.Id, What.PastEnd),
+                    NoticePassed = Count(person.Id, What.Overdue),
                     ComingUp = Count(person.Id, What.ComingUp),
                     TheirTurn = byPerson[person.Id].Count(i => i.What is What.Draft or What.BackFromLegal or What.Signing or What.Variation),
                     WaitingOnOthers = byPerson[person.Id].Count(i => i.What is What.WithLegal or What.InApproval),
@@ -152,8 +157,8 @@ public static class TeamEndpoints
                     Owns = effective.Count(r => r.OwnerId == person.Id),
                     BacksUp = effective.Count(r => r.BackupOwnerId == person.Id),
                     Items = byPerson[person.Id]
-                        .OrderBy(i => i.What switch { What.Overdue => 0, What.ComingUp => 1, What.LegalTurn => 2, What.WithLegal or What.InApproval => 4, _ => 3 })
-                        .ThenBy(i => i.What is What.Overdue or What.ComingUp ? i.Days : -i.Days)
+                        .OrderBy(i => i.What switch { What.PastEnd => 0, What.Overdue => 1, What.ComingUp => 2, What.LegalTurn => 3, What.WithLegal or What.InApproval => 5, _ => 4 })
+                        .ThenBy(i => i.What is What.PastEnd or What.Overdue or What.ComingUp ? i.Days : -i.Days)
                         .Select(i =>
                         {
                             var d = details.GetValueOrDefault(i.ContractId);
@@ -176,7 +181,7 @@ public static class TeamEndpoints
                 today,
                 totals = new
                 {
-                    overdue = rows.Sum(r => r.Overdue), comingUp = rows.Sum(r => r.ComingUp), theirTurn = rows.Sum(r => r.TheirTurn),
+                    overdue = rows.Sum(r => r.Overdue), pastEnd = rows.Sum(r => r.PastEnd), noticePassed = rows.Sum(r => r.NoticePassed), comingUp = rows.Sum(r => r.ComingUp), theirTurn = rows.Sum(r => r.TheirTurn),
                     legalTurn = rows.Sum(r => r.LegalTurn), legalNotPickedUp,
                 },
                 people = rows,
